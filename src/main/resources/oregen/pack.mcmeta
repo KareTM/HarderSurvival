@@ -1,0 +1,9 @@
+{
+    "pack": {
+        "description": {
+            "translate": "Datapack to generate ores in clusters rather than spread small pockets"
+        },
+        "min_format": [107, 1],
+        "max_format": [121, 0]
+    }
+}

@@ -1,30 +1,31 @@
 package kare.kareHardSurvival.Items;
 
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.*;
-import io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay;
-import io.papermc.paper.registry.RegistryKey;
-import io.papermc.paper.registry.set.RegistrySet;
-import io.papermc.paper.registry.tag.TagKey;
 import kare.kareHardSurvival.Helpers.FlagHelper;
+import kare.kareHardSurvival.Helpers.Prospecting.ProspectTier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.util.TriState;
-import org.bukkit.*;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.Color;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.Tag;
 import org.bukkit.block.BlockType;
 import org.bukkit.inventory.EquipmentSlotGroup;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
+import org.w3c.dom.css.RGBColor;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
 
+// ItemRegistry finds the create* methods by reflection
 public class ItemManager {
     static Plugin plugin;
 
@@ -32,979 +33,506 @@ public class ItemManager {
         plugin = p;
     }
 
+    private record Stats(double damage, double speedModifier) {}
+
+    private record Tier(String id, String name, String family, int durability, float mining,
+                        Supplier<List<BlockType>> pickBlocks, NamespacedKey pickFlag, NamespacedKey hammerFlag,
+                        NamespacedKey[] axeFlags, Stats pick, Stats axe, Stats shovel, Stats hammer, Stats sword) {
+        Material material(String tool) {
+            return Material.valueOf(family + "_" + tool);
+        }
+    }
+
+    private static final Tier CRAFTED_COPPER = new Tier("copper", "Crafted Copper", "COPPER", 100, 2.5f,
+            ItemManager::stoneBreakable, FlagHelper.flagPickTier2, FlagHelper.flagHammerTier1,
+            new NamespacedKey[]{FlagHelper.flagSticks, FlagHelper.flagAxe},
+            new Stats(2, -2.8), new Stats(5, -3.2), new Stats(2, -3), new Stats(7, -3.5), new Stats(4, -2.4));
+
+    private static final Tier FORGED_COPPER = new Tier("forged_copper", "Forged Copper", "COPPER", 150, 3.5f,
+            ItemManager::forgedBreakable, FlagHelper.flagPickTier3, FlagHelper.flagHammerTier2,
+            new NamespacedKey[0],
+            new Stats(2.5, -2.8), new Stats(7, -3.2), new Stats(2.5, -3), new Stats(8, -3.5), new Stats(5, -2.4));
+
+    private static final Tier WROUGHT_IRON = new Tier("wrought_iron", "Wrought Iron", "IRON", 250, 4.5f,
+            ItemManager::ironBreakable, FlagHelper.flagPickTier4, FlagHelper.flagHammerTier3,
+            new NamespacedKey[0],
+            new Stats(4, -2.5), new Stats(8, -3.0), new Stats(4, -2.8), new Stats(9, -3.5), new Stats(6, -2.0));
+
+    private static final Tier STEEL = new Tier("steel", "Steel", "IRON", 450, 6.f,
+            ItemManager::anyPickaxeBlock, FlagHelper.flagPickTier5, FlagHelper.flagHammerTier4,
+            new NamespacedKey[0],
+            new Stats(5, -2.5), new Stats(9, -3.0), new Stats(5, -2.8), new Stats(10, -3.5), new Stats(7, -2.0));
 
     public static @NotNull ItemStack createHandaxe() {
-        ItemStack item = ItemStack.of(Material.FLINT);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 15);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().defaultMiningSpeed(1.1f).build());
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Handaxe"));
-        item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
-
-        FlagHelper.setFlag(item, FlagHelper.flagSticks, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFlint, true);
-
-        return item;
+        return ItemBuilder.of(Material.FLINT)
+                .id("handaxe")
+                .durability(20)
+                .toolSpeed(1.25f)
+                .name("Handaxe")
+                .maxStack(1)
+                .flag(FlagHelper.flagSticks, FlagHelper.flagFlint, FlagHelper.flagNoCraft)
+                .build();
     }
 
     public static @NotNull ItemStack createFlintAxe(boolean withTwine) {
-        ItemStack item = ItemStack.of(Material.STONE_AXE);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 30);
-        if (withTwine) {
-            item.setData(DataComponentTypes.DAMAGE, 0);
-        } else {
-            item.setData(DataComponentTypes.DAMAGE, 10);
-            item.setData(DataComponentTypes.LORE, ItemLore.lore().addLine(Component.text("Missing twine - Half Durability")).build());
-        }
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Flint Axe"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_AXE.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 1.25f, TriState.NOT_SET)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 4 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.8 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-
-        FlagHelper.setFlag(item, FlagHelper.flagSticks, true);
-        FlagHelper.setFlag(item, FlagHelper.flagAxe, true);
-
-        return item;
+        var builder = ItemBuilder.of(Material.STONE_AXE).id(withTwine ? "flint_axe" : "flint_axe_untwined").noTool().durability(40);
+        if (!withTwine) builder.damage(20).lore(Component.text("Missing twine - Half Durability"));
+        return builder
+                .name("Flint Axe")
+                .mines(Tag.MINEABLE_AXE, 1.5f, TriState.NOT_SET)
+                .melee(4, -3.2)
+                .flag(FlagHelper.flagSticks, FlagHelper.flagAxe)
+                .build();
     }
 
     public static @NotNull ItemStack createFlintShovel() {
-        ItemStack item = ItemStack.of(Material.STONE_SHOVEL);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 30);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Flint Shovel"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_SHOVEL.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 1.25f, TriState.NOT_SET)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                1.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
+        return ItemBuilder.of(Material.STONE_SHOVEL)
+                .id("flint_shovel")
+                .noTool()
+                .durability(30)
+                .name("Flint Shovel")
+                .mines(Tag.MINEABLE_SHOVEL, 1.5f, TriState.NOT_SET)
+                .melee(1.5, -3)
+                .build();
     }
 
     public static @NotNull ItemStack createFlintKnife(boolean withTwine) {
-        ItemStack item = ItemStack.of(Material.STONE_SWORD);
-        item.unsetData(DataComponentTypes.WEAPON);
-
-        item.setData(DataComponentTypes.MAX_DAMAGE, 30);
-        if (withTwine) {
-            item.setData(DataComponentTypes.DAMAGE, 0);
-        } else {
-            item.setData(DataComponentTypes.DAMAGE, 10);
-            item.setData(DataComponentTypes.LORE, ItemLore.lore().addLine(Component.text("Missing twine - Half Durability")).build());
-        }
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Flint Knife"));
-
-        item.setData(DataComponentTypes.WEAPON, Weapon.weapon().itemDamagePerAttack(1).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().defaultMiningSpeed(1.25f).build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagSticks, true);
-        FlagHelper.setFlag(item, FlagHelper.flagGrass, true);
-        FlagHelper.setFlag(item, FlagHelper.flagCarvingTool, true);
-
-        return item;
+        var builder = ItemBuilder.of(Material.STONE_SWORD).id(withTwine ? "flint_knife" : "flint_knife_untwined").noWeapon().durability(40);
+        if (!withTwine) builder.damage(20).lore(Component.text("Missing twine - Half Durability"));
+        return builder
+                .name("Flint Knife")
+                .weapon(1)
+                .melee(2, -2)
+                .toolSpeed(1.5f)
+                .flag(FlagHelper.flagSticks, FlagHelper.flagGrass, FlagHelper.flagCarvingTool)
+                .build();
     }
 
     public static @NotNull ItemStack createFlintPick() {
-        ItemStack item = ItemStack.of(Material.STONE_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 30);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Flint Pickaxe"));
-
-        var mats = getStoneBreakable();
-
-        var blocks = RegistrySet.keySetFromValues(RegistryKey.BLOCK, mats);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 1.75f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                1.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagPickTier1, true);
-
-        return item;
+        return ItemBuilder.of(Material.STONE_PICKAXE)
+                .id("flint_pick")
+                .durability(40)
+                .name("Flint Pickaxe")
+                .mines(stoneBreakable(), 1.75f, TriState.TRUE)
+                .melee(1.5, -2.8)
+                .flag(FlagHelper.flagPickTier1)
+                .build();
     }
 
-    public static @NotNull ItemStack createCopperPick() {
-        ItemStack item = ItemStack.of(Material.COPPER_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 100);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Crafted Copper Pickaxe"));
-
-        var mats = getStoneBreakable();
-
-        var blocks = RegistrySet.keySetFromValues(RegistryKey.BLOCK, mats);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 2.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagPickTier2, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopperAxe() {
-        ItemStack item = ItemStack.of(Material.COPPER_AXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 100);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Crafted Copper Axe"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_AXE.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 2.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.8 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagSticks, true);
-        FlagHelper.setFlag(item, FlagHelper.flagAxe, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopperShovel() {
-        ItemStack item = ItemStack.of(Material.COPPER_SHOVEL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 100);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Crafted Copper Shovel"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_SHOVEL.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 2.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForgedCopperPick() {
-        ItemStack item = ItemStack.of(Material.COPPER_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 150);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forged Copper Pickaxe"));
-
-        var setAll = new HashSet<>(Tag.MINEABLE_PICKAXE.getValues());
-        setAll.removeAll(Tag.NEEDS_IRON_TOOL.getValues());
-        setAll.removeAll(Tag.NEEDS_DIAMOND_TOOL.getValues());
-
-        var mats = new ArrayList<BlockType>();
-        setAll.forEach(mat -> mats.add(Registry.BLOCK.get(mat.getKey())));
-
-        var blocks = RegistrySet.keySetFromValues(RegistryKey.BLOCK, mats);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 3.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                2.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2.5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagPickTier3, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForgedCopperAxe() {
-        ItemStack item = ItemStack.of(Material.COPPER_AXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 150);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forged Copper Axe"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_AXE.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 3.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                7, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 7 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.2, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.8 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForgedCopperShovel() {
-        ItemStack item = ItemStack.of(Material.COPPER_SHOVEL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 150);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forged Copper Shovel"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_SHOVEL.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 3.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                2.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2.5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopperHammer() {
-        ItemStack item = ItemStack.of(Material.COPPER_AXE);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 100);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Crafted Copper Hammer"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                7, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 7 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagHammer, true);
-        FlagHelper.setFlag(item, FlagHelper.flagHammerTier1, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForgedCopperHammer() {
-        ItemStack item = ItemStack.of(Material.COPPER_AXE);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 150);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forged Copper Hammer"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 8 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagHammer, true);
-        FlagHelper.setFlag(item, FlagHelper.flagHammerTier2, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopperSword() {
-        ItemStack item = ItemStack.of(Material.COPPER_SWORD);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 100);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Crafted Copper Sword"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 4 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.6 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForgedCopperSword() {
-        ItemStack item = ItemStack.of(Material.COPPER_SWORD);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 150);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forged Copper Sword"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.6 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createHeatedCopper() {
-        ItemStack item = ItemStack.of(Material.COPPER_INGOT);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Heated Copper Ingot"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier2, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopper() {
-        ItemStack item = ItemStack.of(Material.COPPER_INGOT);
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier2, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createTwine() {
-        ItemStack item = ItemStack.of(Material.PALE_HANGING_MOSS);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Twine"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createFurnaceCore() {
-        ItemStack item = ItemStack.of(Material.FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Furnace Core"));
-        item.setData(DataComponentTypes.LORE, ItemLore.lore().addLine(Component.text("Crafting Component").color(NamedTextColor.RED)).build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCraftingTable() {
-        ItemStack item = ItemStack.of(Material.CRAFTING_TABLE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Unfinished Crafting Table"));
-        item.setData(DataComponentTypes.LORE, ItemLore.lore().addLine(Component.text("Requires carving by knife")).build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresCarving, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createFurnace() {
-        ItemStack item = ItemStack.of(Material.FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Terracotta Furnace"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Terracotta Furnace").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagFurnaceTier1, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFurnace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createFurnaceCopper() {
-        ItemStack item = ItemStack.of(Material.FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Copper Plated Furnace"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Copper Plated Furnace").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagFurnaceTier2, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFurnace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createForge() {
-        ItemStack item = ItemStack.of(Material.SMITHING_TABLE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Forge"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Forge").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagForge, true);
-        return item;
-    }
-
-    public static @NotNull ItemStack createIronBurden() {
-        ItemStack item = ItemStack.of(Material.COAL_BLOCK);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Iron Burden"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagCraftOnlyPlugin, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createDenseIronOre() {
-        ItemStack item = ItemStack.of(Material.RAW_IRON);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Dense Raw Iron"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createIronBloom() {
-        ItemStack item = ItemStack.of(Material.ANCIENT_DEBRIS);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Iron Bloom"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier2, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoSmelt, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCastIron() {
-        ItemStack item = ItemStack.of(Material.IRON_INGOT);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Cast Iron Ingot"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier2, true);
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIron() {
-        ItemStack item = ItemStack.of(Material.IRON_INGOT);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Ingot"));
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronPick() {
-        ItemStack item = ItemStack.of(Material.IRON_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 250);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Pickaxe"));
-
-        var setAll = new HashSet<>(Tag.MINEABLE_PICKAXE.getValues());
-        setAll.removeAll(Tag.NEEDS_DIAMOND_TOOL.getValues());
-
-        var mats = new ArrayList<BlockType>();
-        setAll.forEach(mat -> mats.add(Registry.BLOCK.get(mat.getKey())));
-
-        var blocks = RegistrySet.keySetFromValues(RegistryKey.BLOCK, mats);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 4.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 4 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagPickTier4, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronAxe() {
-        ItemStack item = ItemStack.of(Material.IRON_AXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 250);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Axe"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_AXE.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 4.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 8 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronShovel() {
-        ItemStack item = ItemStack.of(Material.IRON_SHOVEL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 250);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Shovel"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_SHOVEL.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 4.5f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 4 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronHammer() {
-        ItemStack item = ItemStack.of(Material.IRON_AXE);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 250);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Hammer"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                9, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 9 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagHammer, true);
-        FlagHelper.setFlag(item, FlagHelper.flagHammerTier3, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronSword() {
-        ItemStack item = ItemStack.of(Material.IRON_SWORD);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 250);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Sword"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                6, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 6 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createWroughtIronBlastFurnace() {
-        ItemStack item = ItemStack.of(Material.BLAST_FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Wrought Iron Blast Furnace"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Wrought Iron Blast Furnace").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagFurnaceTier3, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFurnace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCoalCoke() {
-        ItemStack item = ItemStack.of(Material.COAL);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Coal Coke"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagCraftOnlyPlugin, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoSmelt, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createHeavyBurden() {
-        ItemStack item = ItemStack.of(Material.COAL_BLOCK);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Heavy Iron Burden"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createRichBloom() {
-        ItemStack item = ItemStack.of(Material.ANCIENT_DEBRIS);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Rich Iron Bloom"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoSmelt, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createPadding() {
-        ItemStack item = ItemStack.of(Material.CREAKING_HEART);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Oven Padding"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagCraftOnlyPlugin, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoSmelt, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createBlastOven() {
-        ItemStack item = ItemStack.of(Material.BLAST_FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Blast Oven"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Blast Oven").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagFurnaceTier4, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFurnace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createCopperOven() {
-        ItemStack item = ItemStack.of(Material.FURNACE);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Padded Copper Oven"));
-        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Padded Copper Oven").decoration(TextDecoration.ITALIC, false));
-
-        FlagHelper.setFlag(item, FlagHelper.flagFurnaceTier3Alt, true);
-        FlagHelper.setFlag(item, FlagHelper.flagFurnace, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelCharge() {
-        ItemStack item = ItemStack.of(Material.COAL_BLOCK);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Charge"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelBillet() {
-        ItemStack item = ItemStack.of(Material.TUFF);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Billet"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier4, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoSmelt, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createHighCarbonBurden() {
-        ItemStack item = ItemStack.of(Material.COAL_BLOCK);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("High Carbon Burden"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createPigIronMass() {
-        ItemStack item = ItemStack.of(Material.DRIPSTONE_BLOCK);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Pig Iron Mass"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagRequiresFurnaceTier4, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoPlace, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoBurn, true);
-        FlagHelper.setFlag(item, FlagHelper.flagNoCraft, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteel() {
-        ItemStack item = ItemStack.of(Material.IRON_INGOT);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Ingot"));
-
-        FlagHelper.setFlag(item, FlagHelper.flagCraftOnlyPlugin, true);
-
-        return item;
-    }
-
-    private static @NonNull ArrayList<BlockType> getStoneBreakable() {
-        var setAll = new HashSet<>(Tag.MINEABLE_PICKAXE.getValues());
-        setAll.removeAll(Tag.NEEDS_IRON_TOOL.getValues());
-        setAll.removeAll(Tag.NEEDS_DIAMOND_TOOL.getValues());
-        setAll.remove(Material.IRON_ORE);
-        setAll.remove(Material.DEEPSLATE_IRON_ORE);
-        setAll.remove(Material.RAW_IRON_BLOCK);
-        setAll.remove(Material.IRON_BLOCK);
-
-
-        var mats = new ArrayList<BlockType>();
-        setAll.forEach(mat -> mats.add(Registry.BLOCK.get(mat.getKey())));
-        return mats;
-    }
-
-    public static @NotNull ItemStack createSteelPick() {
-        ItemStack item = ItemStack.of(Material.IRON_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Pickaxe"));
-
-        var setAll = new HashSet<>(Tag.MINEABLE_PICKAXE.getValues());
-
-        var mats = new ArrayList<BlockType>();
-        setAll.forEach(mat -> mats.add(Registry.BLOCK.get(mat.getKey())));
-
-        var blocks = RegistrySet.keySetFromValues(RegistryKey.BLOCK, mats);
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 6.f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagPickTier5, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelAxe() {
-        ItemStack item = ItemStack.of(Material.IRON_AXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Axe"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_AXE.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 6.f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                9, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 9 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelShovel() {
-        ItemStack item = ItemStack.of(Material.IRON_SHOVEL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Shovel"));
-
-        var tk = TagKey.create(RegistryKey.BLOCK, Tag.MINEABLE_SHOVEL.key());
-        var blocks = Registry.BLOCK.getTag(tk);
-
-        item.setData(DataComponentTypes.TOOL, Tool.tool().addRule(Tool.rule(blocks, 6.f, TriState.TRUE)).build());
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.8, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelHammer() {
-        ItemStack item = ItemStack.of(Material.IRON_AXE);
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Hammer"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                10, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 10 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -3.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 0.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        FlagHelper.setFlag(item, FlagHelper.flagHammer, true);
-        FlagHelper.setFlag(item, FlagHelper.flagHammerTier4, true);
-
-        return item;
-    }
-
-    public static @NotNull ItemStack createSteelSword() {
-        ItemStack item = ItemStack.of(Material.IRON_SWORD);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Sword"));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                7, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 7 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 2 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
-
-        return item;
-    }
+    public static @NotNull ItemStack createCopperPick() { return pick(CRAFTED_COPPER); }
+    public static @NotNull ItemStack createCopperAxe() { return axe(CRAFTED_COPPER); }
+    public static @NotNull ItemStack createCopperShovel() { return shovel(CRAFTED_COPPER); }
+    public static @NotNull ItemStack createCopperHammer() { return hammer(CRAFTED_COPPER); }
+    public static @NotNull ItemStack createCopperSword() { return sword(CRAFTED_COPPER); }
+
+    public static @NotNull ItemStack createForgedCopperPick() { return pick(FORGED_COPPER); }
+    public static @NotNull ItemStack createForgedCopperAxe() { return axe(FORGED_COPPER); }
+    public static @NotNull ItemStack createForgedCopperShovel() { return shovel(FORGED_COPPER); }
+    public static @NotNull ItemStack createForgedCopperHammer() { return hammer(FORGED_COPPER); }
+    public static @NotNull ItemStack createForgedCopperSword() { return sword(FORGED_COPPER); }
+
+    public static @NotNull ItemStack createWroughtIronPick() { return pick(WROUGHT_IRON); }
+    public static @NotNull ItemStack createWroughtIronAxe() { return axe(WROUGHT_IRON); }
+    public static @NotNull ItemStack createWroughtIronShovel() { return shovel(WROUGHT_IRON); }
+    public static @NotNull ItemStack createWroughtIronHammer() { return hammer(WROUGHT_IRON); }
+    public static @NotNull ItemStack createWroughtIronSword() { return sword(WROUGHT_IRON); }
+
+    public static @NotNull ItemStack createSteelPick() { return pick(STEEL); }
+    public static @NotNull ItemStack createSteelAxe() { return axe(STEEL); }
+    public static @NotNull ItemStack createSteelShovel() { return shovel(STEEL); }
+    public static @NotNull ItemStack createSteelHammer() { return hammer(STEEL); }
+    public static @NotNull ItemStack createSteelSword() { return sword(STEEL); }
 
     public static @NotNull ItemStack createSteelHelmet() {
-        ItemStack item = ItemStack.of(Material.LEATHER_HELMET);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Helmet"));
-
-        item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.WHITE));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ARMOR, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR.getKey().getKey() + ".helmet"),
-                        3, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HEAD)).
-                addModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR_TOUGHNESS.getKey().getKey() + ".helmet"),
-                        1, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.HEAD))
-                .build());
-
-        ItemEditor.editMeta(item, m -> m.addItemFlags(ItemFlag.HIDE_DYE));
-
-        return item;
+        return steelArmor("steel_helmet", Material.LEATHER_HELMET, "Steel Helmet", "helmet", EquipmentSlotGroup.HEAD, 3);
     }
 
     public static @NotNull ItemStack createSteelChestplate() {
-        ItemStack item = ItemStack.of(Material.LEATHER_CHESTPLATE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Chestplate"));
-
-        item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.WHITE));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ARMOR, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR.getKey().getKey() + ".chestplate"),
-                        7, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.CHEST)).
-                addModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR_TOUGHNESS.getKey().getKey() + ".chestplate"),
-                        1, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.CHEST))
-                .build());
-
-        ItemEditor.editMeta(item, m -> m.addItemFlags(ItemFlag.HIDE_DYE));
-
-        return item;
+        return steelArmor("steel_chestplate", Material.LEATHER_CHESTPLATE, "Steel Chestplate", "chestplate", EquipmentSlotGroup.CHEST, 7);
     }
 
     public static @NotNull ItemStack createSteelLeggings() {
-        ItemStack item = ItemStack.of(Material.LEATHER_LEGGINGS);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Leggings"));
-
-        item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.WHITE));
-
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ARMOR, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR.getKey().getKey() + ".leggings"),
-                        6, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.LEGS)).
-                addModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR_TOUGHNESS.getKey().getKey() + ".leggings"),
-                        1, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.LEGS))
-                .build());
-
-        ItemEditor.editMeta(item, m -> m.addItemFlags(ItemFlag.HIDE_DYE));
-
-        return item;
+        return steelArmor("steel_leggings", Material.LEATHER_LEGGINGS, "Steel Leggings", "leggings", EquipmentSlotGroup.LEGS, 6);
     }
 
     public static @NotNull ItemStack createSteelBoots() {
-        ItemStack item = ItemStack.of(Material.LEATHER_BOOTS);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Boots"));
+        return steelArmor("steel_boots", Material.LEATHER_BOOTS, "Steel Boots", "boots", EquipmentSlotGroup.FEET, 3);
+    }
 
-        item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.WHITE));
+    public static @NotNull ItemStack createForgedCopperProspectorPick() {
+        return prospector("forged_copper_prospector_pick", Material.COPPER_PICKAXE, "Forged Copper Prospector Pickaxe",
+                150, ProspectTier.COPPER, 2.5, -2.8);
+    }
 
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ARMOR, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR.getKey().getKey() + ".boots"),
-                        3, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.FEET)).
-                addModifier(Attribute.ARMOR_TOUGHNESS, new AttributeModifier(NamespacedKey.minecraft(Attribute.ARMOR_TOUGHNESS.getKey().getKey() + ".boots"),
-                        1, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.FEET))
-                .build());
-
-        ItemEditor.editMeta(item, m -> m.addItemFlags(ItemFlag.HIDE_DYE));
-
-        return item;
+    public static @NotNull ItemStack createWroughtIronProspectorPick() {
+        return prospector("wrought_iron_prospector_pick", Material.IRON_PICKAXE, "Wrought Iron Prospector Pickaxe",
+                250, ProspectTier.IRON, 4, -2.5);
     }
 
     public static @NotNull ItemStack createSteelProspectorPick() {
-        ItemStack item = ItemStack.of(Material.IRON_PICKAXE);
-        item.setData(DataComponentTypes.MAX_DAMAGE, 450);
-        item.setData(DataComponentTypes.DAMAGE, 0);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text("Steel Prospector Pickaxe"));
+        return prospector("steel_prospector_pick", Material.IRON_PICKAXE, "Steel Prospector Pickaxe",
+                450, ProspectTier.STEEL, 5, -2.5);
+    }
 
-        item.unsetData(DataComponentTypes.TOOL);
-        item.setData(DataComponentTypes.LORE,
-                ItemLore.lore().
-                        addLine(Component.text("Prospecting Cooldown - 8s").decoration(TextDecoration.ITALIC, false).color(NamedTextColor.GRAY)).
-                        addLine(Component.text("Prospecting Range - 16").decoration(TextDecoration.ITALIC, false).color(NamedTextColor.GRAY)).
-                        build());
+    public static @NotNull ItemStack createCrushedCopper() {
+        return component("crushed_copper", Material.LEAF_LITTER, "Crushed Copper")
+                .flag(FlagHelper.flagNoBurn).flag(FlagHelper.flagNoCompost).build();
+    }
 
-        item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().
-                addModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(Attribute.ATTACK_DAMAGE.getKey(),
-                                5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 5 Attack Damage").color(NamedTextColor.DARK_GREEN))).
-                addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(Attribute.ATTACK_SPEED.getKey(),
-                                -2.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND),
-                        AttributeModifierDisplay.override(Component.text(" 1.5 Attack Speed").color(NamedTextColor.DARK_GREEN)))
-                .build());
+    public static @NotNull ItemStack createCopperDust() {
+        return component("copper_dust", Material.GLOWSTONE_DUST, "Copper Dust")
+                .flag(FlagHelper.flagNoCraft).flag(FlagHelper.flagNoPotion).build();
+    }
 
-        item.setData(DataComponentTypes.USE_COOLDOWN, UseCooldown.useCooldown(8).cooldownGroup(FlagHelper.flagProspect).build());
+    public static @NotNull ItemStack createHeatedCopper() {
+        return ItemBuilder.of(Material.COPPER_INGOT)
+                .id("heated_copper")
+                .name("Heated Copper Ingot")
+                .flag(FlagHelper.flagRequiresFurnaceTier2)
+                .build();
+    }
 
-        FlagHelper.setFlag(item, FlagHelper.flagProspect, true);
-        FlagHelper.setFlag(item, FlagHelper.flagProspectBasic, true);
-        FlagHelper.setIntValue(item, FlagHelper.flagProspectCooldown, 160);
+    public static @NotNull ItemStack createCastIron() {
+        return ItemBuilder.of(Material.IRON_INGOT)
+                .id("cast_iron")
+                .name("Cast Iron Ingot")
+                .flag(FlagHelper.flagRequiresFurnaceTier2)
+                .build();
+    }
 
-        return item;
+    public static @NotNull ItemStack createWroughtIron() {
+        return ItemBuilder.of(Material.IRON_INGOT)
+                .id("wrought_iron")
+                .name("Wrought Iron Ingot")
+                .build();
+    }
+
+    public static @NotNull ItemStack createSteel() {
+        return ItemBuilder.of(Material.IRON_INGOT)
+                .id("steel")
+                .name("Steel Ingot")
+                .flag(FlagHelper.flagCraftOnlyPlugin)
+                .build();
+    }
+
+    public static @NotNull ItemStack createTwine() {
+        return component("twine", Material.PALE_HANGING_MOSS, "Twine").build();
+    }
+
+    public static @NotNull ItemStack createFurnaceCore() {
+        return component("furnace_core", Material.FURNACE, "Furnace Core")
+                .lore(Component.text("Crafting Component").color(NamedTextColor.RED))
+                .build();
+    }
+
+    public static @NotNull ItemStack createCrushedIron() {
+        return component("crushed_iron", Material.GRAVEL, "Crushed Iron")
+                .flag(FlagHelper.flagCraftOnlyPlugin).build();
+    }
+
+    public static @NotNull ItemStack createIronDust() {
+        return component("iron_dust", Material.GUNPOWDER, "Iron Dust")
+                .flag(FlagHelper.flagCraftOnlyPlugin, FlagHelper.flagNoPotion).build();
+    }
+
+    public static @NotNull ItemStack createCharcoalDust() {
+        return component("charcoal_dust", Material.FIREWORK_STAR, "Charcoal Dust")
+                .flag(FlagHelper.flagCraftOnlyPlugin).build();
+    }
+
+    public static @NotNull ItemStack createIronBurden() {
+        return component("iron_burden", Material.COAL_BLOCK, "Iron Burden")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagCraftOnlyPlugin)
+                .build();
+    }
+
+    public static @NotNull ItemStack createPureIronBurden() {
+        return component("pure_iron_burden", Material.SMOOTH_BASALT, "Pure Iron Burden")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagCraftOnlyPlugin).build();
+    }
+
+    public static @NotNull ItemStack createDenseIronOre() {
+        return component("dense_iron_ore", Material.RAW_IRON, "Dense Raw Iron")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft)
+                .build();
+    }
+
+    public static @NotNull ItemStack createIronPellet() {
+        return component("iron_pellet", Material.DEAD_TUBE_CORAL, "Iron Pellet")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft).build();
+    }
+
+    public static @NotNull ItemStack createIronBloom() {
+        return component("iron_bloom", Material.ANCIENT_DEBRIS, "Iron Bloom")
+                .flag(FlagHelper.flagRequiresFurnaceTier2, FlagHelper.flagNoBurn, FlagHelper.flagNoCraft, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createPureIronBloom() {
+        return component("pure_iron_bloom", Material.ANCIENT_DEBRIS, "Pure Iron Bloom")
+                .flag(FlagHelper.flagRequiresFurnaceTier2, FlagHelper.flagNoBurn, FlagHelper.flagNoCraft, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createCoalCoke() {
+        return component("coal_coke", Material.COAL, "Coal Coke")
+                .flag(FlagHelper.flagCraftOnlyPlugin, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createHeavyBurden() {
+        return component("heavy_burden", Material.COAL_BLOCK, "Heavy Iron Burden")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft)
+                .build();
+    }
+
+    public static @NotNull ItemStack createRichBloom() {
+        return component("rich_bloom", Material.ANCIENT_DEBRIS, "Rich Iron Bloom")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createPadding() {
+        return component("padding", Material.CREAKING_HEART, "Oven Padding")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagCraftOnlyPlugin, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createSteelCharge() {
+        return component("steel_charge", Material.COAL_BLOCK, "Steel Charge")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft)
+                .build();
+    }
+
+    public static @NotNull ItemStack createSteelBillet() {
+        return component("steel_billet", Material.TUFF, "Steel Billet")
+                .flag(FlagHelper.flagRequiresFurnaceTier4, FlagHelper.flagNoBurn, FlagHelper.flagNoCraft, FlagHelper.flagNoSmelt)
+                .build();
+    }
+
+    public static @NotNull ItemStack createHighCarbonBurden() {
+        return component("high_carbon_burden", Material.COAL_BLOCK, "High Carbon Burden")
+                .flag(FlagHelper.flagNoBurn, FlagHelper.flagNoCraft)
+                .build();
+    }
+
+    public static @NotNull ItemStack createPigIronMass() {
+        return component("pig_iron_mass", Material.DRIPSTONE_BLOCK, "Pig Iron Mass")
+                .flag(FlagHelper.flagRequiresFurnaceTier4, FlagHelper.flagNoBurn, FlagHelper.flagNoCraft)
+                .build();
+    }
+
+    public static @NotNull ItemStack createCraftingTable() {
+        return ItemBuilder.of(Material.CRAFTING_TABLE)
+                .id("crafting_table")
+                .name("Unfinished Crafting Table")
+                .lore(Component.text("Requires carving by knife"))
+                .flag(FlagHelper.flagRequiresCarving)
+                .build();
+    }
+
+    public static @NotNull ItemStack createFurnace() {
+        return placeable("furnace", Material.FURNACE, "Terracotta Furnace")
+                .flag(FlagHelper.flagFurnaceTier1, FlagHelper.flagFurnace)
+                .build();
+    }
+
+    public static @NotNull ItemStack createFurnaceCopper() {
+        return placeable("furnace_copper", Material.FURNACE, "Copper Plated Furnace")
+                .flag(FlagHelper.flagFurnaceTier2, FlagHelper.flagFurnace)
+                .build();
+    }
+
+    public static @NotNull ItemStack createWroughtIronBlastFurnace() {
+        return placeable("wrought_iron_blast_furnace", Material.BLAST_FURNACE, "Wrought Iron Blast Furnace")
+                .flag(FlagHelper.flagFurnaceTier3, FlagHelper.flagFurnace)
+                .build();
+    }
+
+    public static @NotNull ItemStack createCopperOven() {
+        return placeable("copper_oven", Material.FURNACE, "Padded Copper Oven")
+                .flag(FlagHelper.flagFurnaceTier3Alt, FlagHelper.flagFurnace)
+                .build();
+    }
+
+    public static @NotNull ItemStack createBlastOven() {
+        return placeable("blast_oven", Material.BLAST_FURNACE, "Blast Oven")
+                .flag(FlagHelper.flagFurnaceTier4, FlagHelper.flagFurnace)
+                .build();
+    }
+
+    public static @NotNull ItemStack createForge() {
+        return placeable("forge", Material.SMITHING_TABLE, "Forge")
+                .flag(FlagHelper.flagForge)
+                .build();
+    }
+
+    public static @NotNull ItemStack createIronForge() {
+        return placeable("iron_forge", Material.SMITHING_TABLE, "Iron Forge")
+                .flag(FlagHelper.flagForge, FlagHelper.flagIronForge)
+                .build();
+    }
+
+    public static @NotNull ItemStack createHelve() {
+        return placeable("helve", Material.GRINDSTONE, "Helve Hammer")
+                .flag(FlagHelper.flagHelve)
+                .build();
+    }
+
+    public static @NotNull ItemStack createWroughtIronTup() {
+        return component("wrought_iron_tup", Material.HEAVY_CORE, "Wrought Iron Tup")
+                .maxStack(1).durability(150)
+                .flag(FlagHelper.flagTup, FlagHelper.flagTupIron, FlagHelper.flagNoBurn, FlagHelper.flagCraftOnlyPlugin)
+                .build();
+    }
+
+    public static @NotNull ItemStack createSteelTup() {
+        return component("steel_tup", Material.HEAVY_CORE, "Steel Tup")
+                .maxStack(1).durability(300)
+                .flag(FlagHelper.flagTup, FlagHelper.flagTupSteel, FlagHelper.flagNoBurn, FlagHelper.flagCraftOnlyPlugin)
+                .build();
+    }
+
+    public static @NotNull ItemStack createFlour() {
+        return component("flour", Material.SUGAR, "Flour")
+                .flag(FlagHelper.flagCraftOnlyPlugin, FlagHelper.flagNoPotion).build();
+    }
+
+    public static @NotNull ItemStack createDough() {
+        return component("dough", Material.CLAY_BALL, "Dough")
+                .flag(FlagHelper.flagCraftOnlyPlugin, FlagHelper.flagSmeltOnlyPlugin).build();
+    }
+
+    public static @NotNull ItemStack createQuernStone() {
+        return component("quern_stone", Material.GRINDSTONE, "Quern Stone")
+                .build();
+    }
+
+    public static @NotNull ItemStack createQuern() {
+        return placeable("quern", Material.SMOOTH_STONE_SLAB, "Quern")
+                .flag(FlagHelper.flagQuern)
+                .build();
+    }
+
+    public static @NotNull ItemStack createIronQuern() {
+        return placeable("iron_quern", Material.SMOOTH_STONE_SLAB, "Iron Mill")
+                .flag(FlagHelper.flagQuern, FlagHelper.flagIronQuern)
+                .build();
+    }
+
+    private static ItemStack pick(Tier t) {
+        return ItemBuilder.of(t.material("PICKAXE"))
+                .id(t.id() + "_pick")
+                .durability(t.durability())
+                .name(t.name() + " Pickaxe")
+                .mines(t.pickBlocks().get(), t.mining(), TriState.TRUE)
+                .melee(t.pick().damage(), t.pick().speedModifier())
+                .flag(t.pickFlag())
+                .build();
+    }
+
+    private static ItemStack axe(Tier t) {
+        return ItemBuilder.of(t.material("AXE"))
+                .id(t.id() + "_axe")
+                .durability(t.durability())
+                .name(t.name() + " Axe")
+                .mines(Tag.MINEABLE_AXE, t.mining(), TriState.TRUE)
+                .melee(t.axe().damage(), t.axe().speedModifier())
+                .flag(t.axeFlags())
+                .build();
+    }
+
+    private static ItemStack shovel(Tier t) {
+        return ItemBuilder.of(t.material("SHOVEL"))
+                .id(t.id() + "_shovel")
+                .durability(t.durability())
+                .name(t.name() + " Shovel")
+                .mines(Tag.MINEABLE_SHOVEL, t.mining(), TriState.TRUE)
+                .melee(t.shovel().damage(), t.shovel().speedModifier())
+                .build();
+    }
+
+    private static ItemStack hammer(Tier t) {
+        return ItemBuilder.of(t.material("AXE"))
+                .id(t.id() + "_hammer")
+                .noTool()
+                .durability(t.durability())
+                .name(t.name() + " Hammer")
+                .melee(t.hammer().damage(), t.hammer().speedModifier())
+                .flag(FlagHelper.flagHammer, t.hammerFlag())
+                .build();
+    }
+
+    private static ItemStack sword(Tier t) {
+        return ItemBuilder.of(t.material("SWORD"))
+                .id(t.id() + "_sword")
+                .durability(t.durability())
+                .name(t.name() + " Sword")
+                .melee(t.sword().damage(), t.sword().speedModifier())
+                .build();
+    }
+
+    private static ItemStack prospector(String id, Material base, String name, int durability, ProspectTier tier,
+                                        double damage, double speedModifier) {
+        return ItemBuilder.of(base)
+                .id(id)
+                .durability(durability)
+                .name(name)
+                .noTool()
+                .lore(Component.text("Prospecting Cooldown - " + tier.cooldownText()).decoration(TextDecoration.ITALIC, false).color(NamedTextColor.GRAY),
+                        Component.text("Prospecting Range - " + tier.radius).decoration(TextDecoration.ITALIC, false).color(NamedTextColor.GRAY))
+                .melee(damage, speedModifier)
+                .useCooldown(tier.cooldownTicks / 20f, FlagHelper.flagProspect)
+                .flag(FlagHelper.flagProspect)
+                .intFlag(FlagHelper.flagProspectTier, tier.level)
+                .build();
+    }
+
+    private static ItemStack steelArmor(String id, Material base, String name, String piece, EquipmentSlotGroup slot, double armor) {
+        return ItemBuilder.of(base)
+                .id(id)
+                .durability(450)
+                .name(name)
+                .dyedColor(Color.fromRGB(0xFFFFFE))
+                .armor(piece, slot, armor, 1)
+                .equippableAsset("steel")
+                .hideDye()
+                .build();
+    }
+
+    private static ItemBuilder component(String id, Material material, String name) {
+        return ItemBuilder.of(material).id(id).name(name).flag(FlagHelper.flagNoPlace);
+    }
+
+    private static ItemBuilder placeable(String id, Material material, String name) {
+        return ItemBuilder.of(material).id(id).name(name).customName(name);
+    }
+
+    @SafeVarargs
+    private static List<BlockType> pickaxeBlocks(Collection<Material>... excluded) {
+        var all = new HashSet<>(Tag.MINEABLE_PICKAXE.getValues());
+        for (Collection<Material> group : excluded) all.removeAll(group);
+
+        var blocks = new ArrayList<BlockType>();
+        all.forEach(material -> blocks.add(Registry.BLOCK.get(material.getKey())));
+        return blocks;
+    }
+
+    // no iron on purpose, the forged pick unlocks it
+    private static List<BlockType> stoneBreakable() {
+        Set<Material> ironBlocks = Set.of(Material.IRON_ORE, Material.DEEPSLATE_IRON_ORE, Material.RAW_IRON_BLOCK, Material.IRON_BLOCK);
+        return pickaxeBlocks(Tag.NEEDS_IRON_TOOL.getValues(), Tag.NEEDS_DIAMOND_TOOL.getValues(), ironBlocks);
+    }
+
+    private static List<BlockType> forgedBreakable() {
+        return pickaxeBlocks(Tag.NEEDS_IRON_TOOL.getValues(), Tag.NEEDS_DIAMOND_TOOL.getValues());
+    }
+
+    private static List<BlockType> ironBreakable() {
+        return pickaxeBlocks(Tag.NEEDS_DIAMOND_TOOL.getValues());
+    }
+
+    private static List<BlockType> anyPickaxeBlock() {
+        return pickaxeBlocks(Set.of());
     }
 }

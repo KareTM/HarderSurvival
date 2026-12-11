@@ -2,12 +2,15 @@ package kare.kareHardSurvival.GUI;
 
 import com.github.stefvanschie.inventoryframework.gui.GuiItem;
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui;
-import com.github.stefvanschie.inventoryframework.pane.OutlinePane;
-import com.github.stefvanschie.inventoryframework.pane.Pane;
 import com.github.stefvanschie.inventoryframework.pane.StaticPane;
 import com.github.stefvanschie.inventoryframework.pane.util.Slot;
 import io.papermc.paper.datacomponent.DataComponentTypes;
-import kare.kareHardSurvival.Helpers.*;
+import kare.kareHardSurvival.Helpers.CustomBlocks;
+import kare.kareHardSurvival.Helpers.FlagHelper;
+import kare.kareHardSurvival.Helpers.Forge.EconomicEnchantment;
+import kare.kareHardSurvival.Helpers.Forge.ForgeRecipes;
+import kare.kareHardSurvival.Helpers.Forge.ForgeStorage;
+import kare.kareHardSurvival.Helpers.InventoryHelpers;
 import kare.kareHardSurvival.Items.ItemEditor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -17,18 +20,20 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemRarity;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 public class ForgeGUI {
     private final ChestGui gui;
@@ -37,110 +42,89 @@ public class ForgeGUI {
     private final Plugin plugin = Bukkit.getPluginManager().getPlugin("KareHardSurvival");
 
     private Runnable recipeCallback;
+    private StaticPane actionPane;
+    private StaticPane focusPane;
+    private BooleanSupplier sequenceRunning = () -> false;
+    private final Map<ForgeAction, GuiItem> actionItems = new EnumMap<>(ForgeAction.class);
 
-    private static final Map<Block, ForgeGUI> existing = new HashMap<>();
+    private static final GuiCache<ForgeGUI> CACHE = new GuiCache<>(ForgeGUI::closeViewers);
 
     public static ForgeGUI getGUI(Block block) {
-        if (existing.containsKey(block)) {
-            return existing.get(block);
-        }
-        return new ForgeGUI(block);
+        return CACHE.get(block, ForgeGUI::new);
     }
 
     public static void removeGUI(Block block) {
-        existing.remove(block);
+        CACHE.remove(block);
+    }
+
+    private void closeViewers() {
+        for (HumanEntity viewer : List.copyOf(gui.getViewers())) viewer.closeInventory();
     }
 
     private ForgeGUI(Block block) {
         this.block = block;
 
         this.data = ForgeStorage.load(block, plugin);
-        gui = new ChestGui(4, "Forge");
+        gui = new ChestGui(4, GuiKit.title("\uE007\uEff2", CustomBlocks.isIronForge(block) ? "Iron Forge" : "Forge"));
 
-        //gui.setOnTopClick(e -> e.setCancelled(true)); // default block
-        gui.setOnBottomClick(e -> {
-            if (e.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) e.setCancelled(true);
-        });
+        gui.setOnBottomClick(GuiKit::cancelShiftMove);
 
         buildGui();
-
-        existing.put(block, this);
     }
 
     private void buildGui() {
         assert plugin != null;
-        // Background
-        OutlinePane bg = new OutlinePane(0, 0, 9, 4);
-        var pane = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE);
-        var meta = pane.getItemMeta();
-        meta.itemName(Component.text(""));
-        pane.setItemMeta(meta);
+        gui.addPane(Slot.fromXY(0, 0), GuiKit.background(9, 4));
 
-        bg.addItem(new GuiItem(pane, e -> e.setCancelled(true)));
-        bg.setRepeat(true);
-        bg.setPriority(Pane.Priority.LOWEST);
-        gui.addPane(bg);
-
-        // Hammer Slot
-        var hammerWrapper = new ItemWrapper(data.hammer);
-        var hammerSlot = slotItem(1, 0,
-                hammerWrapper,
+        var hammerSlot = new ItemSlot(data.hammer, GuiKit.placeholder("Insert Hammer"),
                 item -> {
-                    if (FlagHelper.hasFlag(item, FlagHelper.flagHammer) || item.isEmpty()) {
-                        if (!item.isEmpty()) {
-                            var metaItem = item.getItemMeta();
-                            metaItem.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-                            metaItem.lore(List.of(Component.text(""), Component.text("Reduces Needed Actions By: ").decoration(TextDecoration.ITALIC, false).
-                                    append(Component.text(ForgeRecipes.getReduction(item) + "%").color(NamedTextColor.RED))));
-                            item.setItemMeta(metaItem);
-                        }
-                        data.hammer = item;
-                        hammerWrapper.item = data.hammer;
-                        save();
-                        recipeCallback.run();
-                        update();
+                    if (!FlagHelper.hasFlag(item, FlagHelper.flagHammer) && !item.isEmpty()) return false;
 
-                        return true;
+                    if (!item.isEmpty()) {
+                        var metaItem = item.getItemMeta();
+                        metaItem.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                        metaItem.lore(List.of(Component.text(""), Component.text("Reduces Needed Actions By: ").decoration(TextDecoration.ITALIC, false).
+                                append(Component.text(ForgeRecipes.getReduction(item) + "%").color(NamedTextColor.RED))));
+                        item.setItemMeta(metaItem);
                     }
-                    return false;
+                    return true;
                 },
-                ItemEditor.editMeta(ItemStack.of(Material.LIME_STAINED_GLASS_PANE),
-                        itemMeta -> itemMeta.itemName(Component.text("Insert Hammer"))));
-        gui.addPane(hammerSlot.pane);
+                item -> {
+                    data.hammer = item;
+                    save();
+                    recipeCallback.run();
+                    update();
+                },
+                this::update).takeWith((held, who) -> {
+            var fresh = InventoryHelpers.getFreshHammer(held);
+            return fresh == null ? held : fresh.damage(held.getData(DataComponentTypes.DAMAGE), who);
+        });
+        gui.addPane(Slot.fromXY(1, 0), hammerSlot.pane());
 
-        var wrapperMat1 = new ItemWrapper(data.material1);
-        var matSlot1 = slotItem(3, 0,
-                wrapperMat1,
+        var matSlot1 = new ItemSlot(data.material1, GuiKit.placeholder("Insert Materials"),
+                item -> true,
                 item -> {
                     data.material1 = item;
-                    wrapperMat1.item = data.material1;
                     save();
-                    return true;
                 },
-                ItemEditor.editMeta(ItemStack.of(Material.LIME_STAINED_GLASS_PANE),
-                        itemMeta -> itemMeta.itemName(Component.text("Insert Materials"))));
-        // Material 1
-        gui.addPane(matSlot1.pane);
+                this::update);
+        gui.addPane(Slot.fromXY(3, 0), matSlot1.pane());
 
-        var wrapperMat2 = new ItemWrapper(data.material2);
-        var matSlot2 = slotItem(4, 0,
-                wrapperMat2,
+        var matSlot2 = new ItemSlot(data.material2, GuiKit.placeholder("Insert Materials"),
+                item -> true,
                 item -> {
                     data.material2 = item;
-                    wrapperMat2.item = data.material2;
                     save();
-                    return true;
                 },
-                ItemEditor.editMeta(ItemStack.of(Material.LIME_STAINED_GLASS_PANE),
-                        itemMeta -> itemMeta.itemName(Component.text("Insert Materials"))));
-        // Material 2
-        gui.addPane(matSlot2.pane);
+                this::update);
+        gui.addPane(Slot.fromXY(4, 0), matSlot2.pane());
 
-        var forgeMinigame = new StaticPane(4, 2, 1, 1) {
+        var forgeMinigame = new StaticPane(1, 1) {
             private List<ForgeAction> sequence;
             private int index = 0;
             private boolean playing = false;
             public boolean lockIn = false;
+            private boolean focus = false;
 
             {
                 showStartButton();
@@ -171,6 +155,7 @@ public class ForgeGUI {
                 }
 
                 lockIn = true;
+                focus = focusOn((Player) e.getWhoClicked());
                 generateSequence();
                 index = 0;
                 playing = false;
@@ -204,26 +189,10 @@ public class ForgeGUI {
                 return true;
             }
 
-            // -----------------------------------
-            // Sequence generation
-            // -----------------------------------
             private void generateSequence() {
-                var recipe = ForgeRecipes.getRecipe(data.selectedRecipe);
-
-                long seed = recipe.key.hashCode() + (recipe.actionCount * 31L);
-                Random r = new Random(seed);
-
-                sequence = new ArrayList<>();
-                var vals = ForgeAction.values();
-
-                int usedCount = Math.max((int) Math.round((100.0 - ForgeRecipes.getReduction(data.hammer)) * recipe.actionCount / 100.0), 1);
-                for (int i = 0; i < usedCount; i++)
-                    sequence.add(vals[r.nextInt(vals.length)]);
+                sequence = sequenceFor(ForgeRecipes.getRecipe(data.selectedRecipe), data.hammer);
             }
 
-            // -----------------------------------
-            // Showing sequence (animation)
-            // -----------------------------------
             private void showSequence(int step) {
                 if (step >= sequence.size()) {
                     startPlayerInput();
@@ -231,6 +200,7 @@ public class ForgeGUI {
                 }
 
                 removeItem(0, 0);
+                if (focus) showActions(EnumSet.noneOf(ForgeAction.class));
                 showTempMessage("", Material.GRAY_STAINED_GLASS_PANE, t -> {
                     removeItem(0, 0);
                     ForgeAction action = sequence.get(step);
@@ -243,6 +213,7 @@ public class ForgeGUI {
                                     });
 
                     addItem(new GuiItem(display, e -> e.setCancelled(true)), 0, 0);
+                    if (focus) showActions(EnumSet.of(action));
                     update();
                 }, 1);
 
@@ -250,12 +221,10 @@ public class ForgeGUI {
                         showSequence(step + 1), 20);
             }
 
-            // -----------------------------------
-            // Begin listening for user input
-            // -----------------------------------
             private void startPlayerInput() {
                 playing = true;
                 index = 0;
+                if (focus) showActions(EnumSet.allOf(ForgeAction.class));
 
                 removeItem(0, 0);
                 addItem(new GuiItem(
@@ -267,9 +236,6 @@ public class ForgeGUI {
                 update();
             }
 
-            // -----------------------------------
-            // Called externally by bottom buttons
-            // -----------------------------------
             public void onActionButtonPressed(ForgeAction clicked) {
                 if (!playing) return;
                 var player = (Player) gui.getViewers().getFirst();
@@ -306,11 +272,13 @@ public class ForgeGUI {
                     }
                 }
 
+                // read this first, the last hit can break the hammer
+                int economic = EconomicEnchantment.level(data.hammer);
                 InventoryHelpers.damageToolConsiderUnbreaking(player, data.hammer);
                 if (data.hammer.isEmpty()) {
                     data.hammer = null;
                     save();
-                    hammerSlot.checkEmpty().run();
+                    hammerSlot.checkEmpty();
                     update();
                 }
 
@@ -342,13 +310,16 @@ public class ForgeGUI {
                         update();
                     });
 
+                    ItemStack saved = EconomicEnchantment.saves(economic) ? EconomicEnchantment.materialToSave(recipe.itemsRequirement) : null;
+                    if (saved != null) player.sendActionBar(Component.text("Economic saved one ").append(saved.effectiveName()));
                     for (var req : recipe.itemsRequirement) {
+                        int amount = req == saved ? Math.max(req.getAmount() - 1, 0) : req.getAmount();
                         if (data.material1 != null && req.asOne().equals(InventoryHelpers.stripIFUUID(data.material1.asOne()))) {
-                            data.material1.add(-req.getAmount());
-                            if (data.material1.isEmpty()) matSlot1.checkEmpty.run();
+                            data.material1.add(-amount);
+                            if (data.material1.isEmpty()) matSlot1.checkEmpty();
                         } else if (data.material2 != null && req.asOne().equals(InventoryHelpers.stripIFUUID(data.material2.asOne()))) {
-                            data.material2.add(-req.getAmount());
-                            if (data.material2.isEmpty()) matSlot2.checkEmpty.run();
+                            data.material2.add(-amount);
+                            if (data.material2.isEmpty()) matSlot2.checkEmpty();
                         }
                     }
 
@@ -357,7 +328,7 @@ public class ForgeGUI {
                     block.getWorld().dropItemNaturally(block.getLocation().add(0, 1, 0).toCenterLocation(), recipe.output);
                     gui.getViewers().getFirst().closeInventory();
                     for (var rule : ForgeRecipes.rules) {
-                        if (rule.items().contains(recipe.output))
+                        if (rule.items().stream().anyMatch(granted -> granted.isSimilar(recipe.output)))
                             rule.grant().accept(player);
                     }
 
@@ -371,9 +342,6 @@ public class ForgeGUI {
             }
 
 
-            // -----------------------------------
-            // Utility: show temporary message
-            // -----------------------------------
             private void showTempMessage(String msg, Material mat, Consumer<BukkitTask> showAfter, int... ticks) {
                 removeItem(0, 0);
                 addItem(new GuiItem(
@@ -392,9 +360,9 @@ public class ForgeGUI {
             }
 
         };
-        gui.addPane(forgeMinigame);
+        gui.addPane(Slot.fromXY(4, 2), forgeMinigame);
 
-        var recipePane = new StaticPane(6, 0, 1, 1) {
+        var recipePane = new StaticPane(1, 1) {
             {
                 addItem(
                         new GuiItem(createRecipeSelectItem(), this::recipeSelect), 0, 0
@@ -416,6 +384,8 @@ public class ForgeGUI {
 
                 new RecipeSelectGUI(
                         p,
+                        data.selectedRecipe,
+                        CustomBlocks.isIronForge(block),
                         key -> {
                             data.selectedRecipe = key;
                             save();
@@ -425,142 +395,86 @@ public class ForgeGUI {
                             update();
 
                             Bukkit.getScheduler().runTask(plugin, () -> gui.show(p));
-                        }
+                        },
+                        () -> Bukkit.getScheduler().runTask(plugin, () -> gui.show(p))
                 ).open(p);
             }
         };
-        // Recipe select button
-        gui.addPane(recipePane);
+        gui.addPane(Slot.fromXY(6, 0), recipePane);
 
 
-        gui.addPane(new StaticPane(2, 3, 5, 1) {
-            {
-                addItem(
-                        new GuiItem(hammerActionItem, e -> {
-                            e.setCancelled(true);
-                            forgeMinigame.onActionButtonPressed(ForgeAction.HAMMER);
-                        }), 0, 0
-                );
-                addItem(
-                        new GuiItem(punchActionItem, e -> {
-                            e.setCancelled(true);
-                            forgeMinigame.onActionButtonPressed(ForgeAction.PUNCH);
-                        }), 1, 0
-                );
-
-                addItem(
-                        new GuiItem(tightenActionItem, e -> {
-                            e.setCancelled(true);
-                            forgeMinigame.onActionButtonPressed(ForgeAction.TIGHTEN);
-                        }), 2, 0
-                );
-
-                addItem(
-                        new GuiItem(bendActionItem, e -> {
-                            e.setCancelled(true);
-                            forgeMinigame.onActionButtonPressed(ForgeAction.BEND);
-                        }), 3, 0
-                );
-
-                addItem(
-                        new GuiItem(polishActionItem, e -> {
-                            e.setCancelled(true);
-                            forgeMinigame.onActionButtonPressed(ForgeAction.POLISH);
-                        }), 4, 0
-                );
-            }
-        });
-    }
-
-    private record SlotController(StaticPane pane, Runnable checkEmpty) {
-    }
-
-    private static class ItemWrapper {
-        ItemStack item;
-
-        ItemWrapper(ItemStack item) {
-            this.item = item;
-        }
-    }
-
-    /**
-     * Small helper: creates a pane with a single editable slot.
-     */
-    private SlotController slotItem(int x, int y, ItemWrapper initial, Predicate<ItemStack> callback, ItemStack emptyState) {
-        var pane = new StaticPane(x, y, 1, 1) {
-            {
-                addItem(new GuiItem(initial.item == null ? emptyState : initial.item, this::handleClick), 0, 0);
-            }
-
-            private void handleClick(InventoryClickEvent e) {
+        for (ForgeAction action : ForgeAction.values()) {
+            actionItems.put(action, new GuiItem(itemForAction(action), e -> {
                 e.setCancelled(true);
+                forgeMinigame.onActionButtonPressed(action);
+            }));
+        }
+        actionPane = new StaticPane(5, 1);
+        gui.addPane(Slot.fromXY(2, 3), actionPane);
+        showActions(EnumSet.allOf(ForgeAction.class));
 
-                ItemStack cursor = e.getCursor();
-                ItemStack current = e.getCurrentItem();
-                boolean isEmptySlot = current == null || current.isEmpty() || current.equals(emptyState);
+        focusPane = new StaticPane(1, 1);
+        gui.addPane(Slot.fromXY(8, 3), focusPane);
+        showFocusToggle(null);
+        sequenceRunning = () -> forgeMinigame.lockIn;
+    }
 
-                // 1. Cursor has an item → place it into slot
-                if (!cursor.isEmpty()) {
-                    ItemStack newCursor = isEmptySlot ? ItemStack.empty() : InventoryHelpers.stripIFUUID(initial.item);
-                    if (!callback.test(cursor))
-                        return;
+    private void showActions(Set<ForgeAction> visible) {
+        actionPane.clear();
+        for (ForgeAction action : ForgeAction.values()) {
+            if (visible.contains(action)) actionPane.addItem(actionItems.get(action), action.ordinal(), 0);
+        }
+        update();
+    }
 
-                    e.getView().setCursor(newCursor);
+    private static boolean focusOn(Player player) {
+        return player.getPersistentDataContainer().has(FlagHelper.flagForgeFocus, PersistentDataType.BYTE);
+    }
 
-                    // REPLACE GUI ITEM PROPERLY
-                    replaceSlotItem(cursor);
-                    return;
-                }
-
-                // 2. Cursor empty → pick up slot item (if not optional)
-                if (!isEmptySlot) {
-                    if (initial.item != data.hammer)
-                        e.getView().setCursor(InventoryHelpers.stripIFUUID(initial.item));
-                    else {
-                        var hammer = InventoryHelpers.getFreshHammer(data.hammer);
-                        if (hammer == null)
-                            e.getView().setCursor(data.hammer);
-                        else
-                            e.getView().setCursor(hammer.damage(data.hammer.getData(DataComponentTypes.DAMAGE), e.getWhoClicked()));
-                    }
-                    callback.test(ItemStack.empty());
-
-                    replaceSlotItem(emptyState);
-                }
-            }
-
-            private void replaceSlotItem(ItemStack newItem) {
-                // Remove the existing GuiItem
-                removeItem(0, 0);
-
-                // Add a new GuiItem WITH the handler attached again
-                addItem(new GuiItem(newItem, this::handleClick), 0, 0);
-
+    // drawn for whoever opened it, the gui is shared
+    private void showFocusToggle(Player viewer) {
+        boolean on = viewer != null && focusOn(viewer);
+        // the pack matches textures on exact names
+        ItemStack item = ItemEditor.editMeta(ItemStack.of(on ? Material.LIME_STAINED_GLASS_PANE : Material.BARRIER), meta -> {
+            meta.itemName(Component.text("Focus Mode: " + (on ? "On" : "Off")));
+            meta.lore(List.of(
+                    Component.text("While the sequence is shown, the other buttons").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                    Component.text("disappear and only the next action appears").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                    Component.text("in its place on the bottom row.").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                    Component.text(""),
+                    Component.text("Click to switch").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
+        });
+        focusPane.clear();
+        focusPane.addItem(new GuiItem(item, e -> {
+            e.setCancelled(true);
+            if (sequenceRunning.getAsBoolean()) return;
+            Player who = (Player) e.getWhoClicked();
+            var data = who.getPersistentDataContainer();
+            if (focusOn(who)) data.remove(FlagHelper.flagForgeFocus);
+            else data.set(FlagHelper.flagForgeFocus, PersistentDataType.BYTE, (byte) 1);
+            // redraw after the click finishes
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                showFocusToggle(who);
                 update();
-            }
+            });
+        }), 0, 0);
+    }
 
-            public void checkEmpty() {
-                var slot = Slot.fromIndex(0);
-                var item = getItem(slot);
-                if (item == null || item.getItem().isEmpty()) {
-                    replaceSlotItem(emptyState);
-                }
-                assert item != null;
-            }
-        };
+    // same recipe, same sequence
+    private static List<ForgeAction> sequenceFor(ForgeRecipes.ForgeRecipe recipe, ItemStack hammer) {
+        Random r = new Random(recipe.key.hashCode() + (recipe.actionCount * 31L));
 
+        List<ForgeAction> sequence = new ArrayList<>();
+        var vals = ForgeAction.values();
 
-        pane.setOnClick(
-                e -> {
-                    pane.checkEmpty();
-                    if (emptyState.isEmpty()) {
-                        e.setCancelled(false);
-                        callback.test(e.getCursor());
-                    }
-                }
-        );
+        int usedCount = Math.max((int) Math.round((100.0 - ForgeRecipes.getReduction(hammer)) * recipe.actionCount / 100.0), 1);
+        for (int i = 0; i < usedCount; i++)
+            sequence.add(vals[r.nextInt(vals.length)]);
+        return sequence;
+    }
 
-        return new SlotController(pane, pane::checkEmpty);
+    public static List<String> sequenceNames(ForgeRecipes.ForgeRecipe recipe, ItemStack hammer) {
+        return sequenceFor(recipe, hammer).stream().map(Enum::name).toList();
     }
 
     private ItemStack createRecipeSelectItem() {
@@ -595,6 +509,9 @@ public class ForgeGUI {
     }
 
     public void open(Player p) {
+        // update first, otherwise clicks on the toggle miss
+        showFocusToggle(p);
+        update();
         gui.show(p);
     }
 

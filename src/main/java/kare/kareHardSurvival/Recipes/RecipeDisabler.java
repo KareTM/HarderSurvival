@@ -34,6 +34,7 @@ public class RecipeDisabler {
         s.removeRecipe(new NamespacedKey("minecraft", "wooden_shovel"), true);
         s.removeRecipe(new NamespacedKey("minecraft", "wooden_axe"), true);
 
+        s.removeRecipe(new NamespacedKey("minecraft", "shield"), true);
         s.removeRecipe(new NamespacedKey("minecraft", "stone_sword"), true);
         s.removeRecipe(new NamespacedKey("minecraft", "stone_pickaxe"), true);
         s.removeRecipe(new NamespacedKey("minecraft", "stone_shovel"), true);

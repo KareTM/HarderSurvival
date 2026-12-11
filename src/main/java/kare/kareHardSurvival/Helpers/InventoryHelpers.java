@@ -48,6 +48,9 @@ public class InventoryHelpers {
     }
 
     public static ItemStack getFreshHammer(ItemStack tool) {
+        if (tool == null)
+            return tool;
+
         if (FlagHelper.hasFlag(tool, FlagHelper.flagHammerTier1)) {
             var hammer = ItemManager.createCopperHammer();
             hammer.addEnchantments(tool.getEnchantments());
@@ -71,6 +74,9 @@ public class InventoryHelpers {
     }
 
     public static ItemStack stripIFUUID(ItemStack item) {
+        if (item == null)
+            return null;
+
         var attrs = item.getData(DataComponentTypes.ATTRIBUTE_MODIFIERS);
         var clone = item.clone();
         clone.editPersistentDataContainer(pdc -> pdc.remove(FlagHelper.flagIFUUID));

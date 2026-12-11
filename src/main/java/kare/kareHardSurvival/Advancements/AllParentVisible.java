@@ -8,7 +8,7 @@ import com.fren_gor.ultimateAdvancementAPI.visibilities.IVisibility;
 import com.google.common.base.Preconditions;
 import org.jetbrains.annotations.NotNull;
 
-public interface AllParentVIsible extends IVisibility {
+public interface AllParentVisible extends IVisibility {
     default boolean isVisible(@NotNull Advancement advancement, @NotNull TeamProgression progression) {
         Preconditions.checkNotNull(advancement, "Advancement is null.");
         Preconditions.checkNotNull(progression, "TeamProgression is null.");

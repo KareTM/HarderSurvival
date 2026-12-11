@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:weighted_random_selector",
+  "features": [
+    {
+      "data": {
+        "feature": "karehardsurvival:copper_cluster_small",
+        "placement": []
+      },
+      "weight": 70
+    },
+    {
+      "data": {
+        "feature": "karehardsurvival:copper_cluster_medium",
+        "placement": []
+      },
+      "weight": 25
+    },
+    {
+      "data": {
+        "feature": "karehardsurvival:copper_cluster_large",
+        "placement": []
+      },
+      "weight": 5
+    }
+  ]
+}

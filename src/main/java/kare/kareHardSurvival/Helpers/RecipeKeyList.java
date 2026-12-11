@@ -19,6 +19,7 @@ public class RecipeKeyList {
     public static final NamespacedKey copperShovel = new NamespacedKey(plugin, "copper_shovel");
     public static final NamespacedKey copperHammer = new NamespacedKey(plugin, "copper_hammer");
     public static final NamespacedKey copperSword = new NamespacedKey(plugin, "copper_sword");
+    public static final NamespacedKey shield = new NamespacedKey(plugin, "shield");
     public static final NamespacedKey ironPick = new NamespacedKey(plugin, "iron_pick");
     public static final NamespacedKey ironAxe = new NamespacedKey(plugin, "iron_axe");
     public static final NamespacedKey ironShovel = new NamespacedKey(plugin, "iron_shovel");
@@ -26,6 +27,8 @@ public class RecipeKeyList {
     public static final NamespacedKey ironSword = new NamespacedKey(plugin, "iron_sword");
     public static final NamespacedKey steelPick = new NamespacedKey(plugin, "steel_pick");
     public static final NamespacedKey steelProPick = new NamespacedKey(plugin, "steel_prospector_pick");
+    public static final NamespacedKey copperProPick = new NamespacedKey(plugin, "forged_copper_prospector_pick");
+    public static final NamespacedKey ironProPick = new NamespacedKey(plugin, "wrought_iron_prospector_pick");
     public static final NamespacedKey steelAxe = new NamespacedKey(plugin, "steel_axe");
     public static final NamespacedKey steelShovel = new NamespacedKey(plugin, "steel_shovel");
     public static final NamespacedKey steelHammer = new NamespacedKey(plugin, "steel_hammer");
@@ -49,17 +52,33 @@ public class RecipeKeyList {
     public static final NamespacedKey furnace = new NamespacedKey(plugin, "furnace");
     public static final NamespacedKey furnaceCopper = new NamespacedKey(plugin, "furnace_copper");
     public static final NamespacedKey forge = new NamespacedKey(plugin, "forge");
+    public static final NamespacedKey ironForge = new NamespacedKey(plugin, "iron_forge");
+    public static final NamespacedKey helve = new NamespacedKey(plugin, "helve");
+    public static final NamespacedKey dough = new NamespacedKey(plugin, "dough");
+    public static final NamespacedKey doughTwo = new NamespacedKey(plugin, "dough_x2");
+    public static final NamespacedKey doughThree = new NamespacedKey(plugin, "dough_x3");
+    public static final NamespacedKey doughFour = new NamespacedKey(plugin, "dough_x4");
+    public static final NamespacedKey bread = new NamespacedKey(plugin, "baked_bread");
+    public static final NamespacedKey breadCampfire = new NamespacedKey(plugin, "baked_bread_campfire");
+    public static final NamespacedKey wroughtIronTup = new NamespacedKey(plugin, "wrought_iron_tup");
+    public static final NamespacedKey steelTup = new NamespacedKey(plugin, "steel_tup");
     public static final NamespacedKey stonecutter = new NamespacedKey(plugin, "stonecutter");
     public static final NamespacedKey furnaceIron = new NamespacedKey(plugin, "furnace_iron");
     public static final NamespacedKey furnaceNether = new NamespacedKey(plugin, "furnace_nether");
     public static final NamespacedKey furnaceCopperUpgrade = new NamespacedKey(plugin, "furnace_copper_upgrade");
+    public static final NamespacedKey quern = new NamespacedKey(plugin, "quern");
+    public static final NamespacedKey ironQuern = new NamespacedKey(plugin, "iron_quern");
 
     public static final NamespacedKey twine = new NamespacedKey(plugin, "twine");
     public static final NamespacedKey terracotta = new NamespacedKey(plugin, "terracotta");
     public static final NamespacedKey furnaceCore = new NamespacedKey(plugin, "furnace_core");
     public static final NamespacedKey copperNugget = new NamespacedKey(plugin, "copper_nugget");
+    public static final NamespacedKey copperNuggetFromCrushed = new NamespacedKey(plugin, "copper_nugget_from_crushed");
+    public static final NamespacedKey copperNuggetFromDust = new NamespacedKey(plugin, "copper_nugget_from_dust");
     public static final NamespacedKey copperIngot = new NamespacedKey(plugin, "copper_ingot");
     public static final NamespacedKey copperNuggetBlast = new NamespacedKey(plugin, "copper_nugget_blast");
+    public static final NamespacedKey copperNuggetBlastFromCrushed = new NamespacedKey(plugin, "copper_nugget_blast_from_crushed");
+    public static final NamespacedKey copperNuggetBlastFromDust = new NamespacedKey(plugin, "copper_nugget_blast_from_dust");
     public static final NamespacedKey copperIngotBlast = new NamespacedKey(plugin, "copper_ingot_blast");
     public static final NamespacedKey heatedCopper = new NamespacedKey(plugin, "heated_copper");
     public static final NamespacedKey heatedCopperBlast = new NamespacedKey(plugin, "heated_copper_blast");
@@ -75,6 +94,12 @@ public class RecipeKeyList {
     public static final NamespacedKey heavyBurden = new NamespacedKey(plugin, "heavy_burden");
     public static final NamespacedKey richBloom = new NamespacedKey(plugin, "rich_bloom");
     public static final NamespacedKey wroughtIronRich = new NamespacedKey(plugin, "wrought_iron_rich");
+    public static final NamespacedKey wroughtIronPure = new NamespacedKey(plugin, "wrought_iron_pure");
+    public static final NamespacedKey castIronFromPellet = new NamespacedKey(plugin, "cast_iron_from_pellet");
+    public static final NamespacedKey castIronBlastFromPellet = new NamespacedKey(plugin, "cast_iron_blast_from_pellet");
+    public static final NamespacedKey pureIronBurden = new NamespacedKey(plugin, "pure_iron_burden");
+    public static final NamespacedKey pureIronBloom = new NamespacedKey(plugin, "pure_iron_bloom");
+    public static final NamespacedKey pureIronBloomBlast = new NamespacedKey(plugin, "pure_iron_bloom_blast");
     public static final NamespacedKey ovenPadding = new NamespacedKey(plugin, "oven_padding");
     public static final NamespacedKey steelCharge = new NamespacedKey(plugin, "steel_charge");
     public static final NamespacedKey steelBillet = new NamespacedKey(plugin, "steel_billet");
@@ -82,6 +107,7 @@ public class RecipeKeyList {
     public static final NamespacedKey highCarbonBurden = new NamespacedKey(plugin, "high_carbon_burden");
     public static final NamespacedKey pigIronMass = new NamespacedKey(plugin, "pig_iron_mass");
     public static final NamespacedKey steelIngot = new NamespacedKey(plugin, "steel_ingot");
+    public static final NamespacedKey quernStone = new NamespacedKey(plugin, "quern_stone");
 
     public static NamespacedKey[] planks;
     public static NamespacedKey[] planksCut;

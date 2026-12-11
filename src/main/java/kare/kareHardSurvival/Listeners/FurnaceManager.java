@@ -35,12 +35,16 @@ public class FurnaceManager implements Listener {
         FurnaceManager.plugin = plugin;
     }
 
+    public static List<Granter> granters() {
+        return granters;
+    }
+
     static List<Granter> granters = new ArrayList<>(List.of(
             GranterBuilder.of(ItemManager.createHeatedCopper()).discover(RecipeKeyList.forge).grant(AdvancementManager.HeatedCopper).build(),
             GranterBuilder.of(ItemStack.of(Material.COPPER_NUGGET)).grant(AdvancementManager.Copper).build(),
-            GranterBuilder.of(ItemManager.createCopper()).grant(AdvancementManager.BulkCopper).build(),
             GranterBuilder.of(ItemManager.createCastIron()).grant(AdvancementManager.CastIron).build(),
             GranterBuilder.of(ItemManager.createIronBloom()).grant(AdvancementManager.IronBloom).build(),
+            GranterBuilder.of(ItemManager.createPureIronBloom()).grant(AdvancementManager.PureIron).build(),
             GranterBuilder.of(ItemManager.createCoalCoke()).discover(RecipeKeyList.heavyBurden, RecipeKeyList.richBloom).grant(AdvancementManager.Coke).build(),
             GranterBuilder.of(ItemManager.createRichBloom()).grant(AdvancementManager.RichBloom).build(),
             GranterBuilder.of(ItemManager.createPigIronMass()).discover(RecipeKeyList.steelBilletFromPigIron).grant(AdvancementManager.PigIron).build(),
@@ -62,6 +66,10 @@ public class FurnaceManager implements Listener {
         searchResult searchResult = getSearchResult(result, furnace);
         if (searchResult == null) return;
 
+        if (searchResult.foundFurnace() != null && searchResult.foundFurnace().getKey().equals(RecipeKeyList.copperIngot)) {
+            AdvancementManager.BulkCopper.grant(p);
+        }
+
         for (var rule : granters) {
             if (searchResult.foundFurnace() != null && rule.items().contains(searchResult.foundFurnace().getResult())) {
                 rule.grant().accept(p);
@@ -73,7 +81,6 @@ public class FurnaceManager implements Listener {
 
     @EventHandler
     public void onFurnaceStart(FurnaceBurnEvent e) {
-        // Check for no_burn flag on the fuel item
         var fuel = e.getFuel();
 
         if (FlagHelper.hasFlag(fuel, FlagHelper.flagNoBurn)) {
@@ -146,7 +153,8 @@ public class FurnaceManager implements Listener {
             e.setCancelled(true);
         }
 
-        if (FlagHelper.hasFlag(found.getResult(), FlagHelper.flagRequiresFurnaceTier2)) {
+        // bulk copper is a plain ingot, the recipe key carries the requirement
+        if (FlagHelper.hasFlag(found.getResult(), FlagHelper.flagRequiresFurnaceTier2) || found.getKey().equals(RecipeKeyList.copperIngot)) {
             if (!FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier2) &&
                     !FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier3) &&
                     !FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier3Alt) &&
@@ -182,26 +190,29 @@ public class FurnaceManager implements Listener {
         return new searchResult(foundFurnace, foundBlast);
     }
 
+    // plugin recipe beats vanilla with the same input (dough vs brick)
     private static @Nullable searchResult getSearchResult(ItemStack input) {
         FurnaceRecipe foundFurnace = null;
         BlastingRecipe foundBlast = null;
         for (@NotNull Iterator<Recipe> it = Bukkit.recipeIterator(); it.hasNext(); ) {
             var r = it.next();
             if (r instanceof FurnaceRecipe fr) {
-                if (fr.getInputChoice().test(input)) {
+                if (fr.getInputChoice().test(input) && (foundFurnace == null || (!ours(foundFurnace) && ours(fr)))) {
                     foundFurnace = fr;
-                    break;
                 }
             } else if (r instanceof BlastingRecipe br) {
-                if (br.getInputChoice().test(input)) {
+                if (br.getInputChoice().test(input) && (foundBlast == null || (!ours(foundBlast) && ours(br)))) {
                     foundBlast = br;
-                    break;
                 }
             }
         }
 
         if (foundFurnace == null && foundBlast == null) return null;
         return new searchResult(foundFurnace, foundBlast);
+    }
+
+    private static boolean ours(org.bukkit.Keyed recipe) {
+        return recipe.getKey().getNamespace().equals(plugin.namespace());
     }
 
     private record searchResult(FurnaceRecipe foundFurnace, BlastingRecipe foundBlast) {

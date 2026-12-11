@@ -32,7 +32,7 @@ public class VillagerManager implements Listener {
         var villager = event.getEntityType() == EntityType.VILLAGER ? (Villager) event.getEntity() : null;
         if (villager == null) return;
 
-        // Only Tools or Armorer
+        // toolsmith, armorer, weaponsmith
         if (villager.getProfession() != Villager.Profession.TOOLSMITH
                 && villager.getProfession() != Villager.Profession.ARMORER
                 && villager.getProfession() != Villager.Profession.WEAPONSMITH)
@@ -41,7 +41,7 @@ public class VillagerManager implements Listener {
         if (villagersScheduled.contains(villager)) return;
         else villagersScheduled.add(villager);
 
-        // Run AFTER vanilla creates the real trades
+        // after vanilla made the trades
         Bukkit.getScheduler().runTask(plugin, () -> {
             var trades = villager.getRecipes();
             if (trades.isEmpty()) return;

@@ -1,0 +1,25 @@
+{
+  "anvil_cost": 4,
+  "description": {
+    "text": "Far Sight"
+  },
+  "effects": {},
+  "exclusive_set": [
+    "minecraft:fortune",
+    "minecraft:silk_touch"
+  ],
+  "max_cost": {
+    "base": 55,
+    "per_level_above_first": 0
+  },
+  "max_level": 1,
+  "min_cost": {
+    "base": 15,
+    "per_level_above_first": 0
+  },
+  "slots": [
+    "mainhand"
+  ],
+  "supported_items": "#minecraft:pickaxes",
+  "weight": 3
+}

@@ -3,11 +3,11 @@ package kare.kareHardSurvival.Listeners;
 import com.jeff_media.customblockdata.CustomBlockData;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import kare.kareHardSurvival.Advancements.AdvancementManager;
-import kare.kareHardSurvival.GUI.ForgeGUI;
 import kare.kareHardSurvival.Helpers.*;
 import kare.kareHardSurvival.Items.ItemManager;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Campfire;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Item;
@@ -20,6 +20,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class BlockBreakManager implements Listener {
@@ -54,62 +55,30 @@ public class BlockBreakManager implements Listener {
         carveTable(e, bd, tool, block);
         cutGrass(p, block, tool);
         campfire(e, block, tool, p);
-        furnaces(block, bd);
+        CustomBlocks.furnace(block, bd);
         forge(e, bd, block);
+        quern(e, bd, block);
+        helve(e, bd, block);
     }
 
     private static void forge(BlockBreakEvent e, CustomBlockData bd, Block block) {
         if (FlagHelper.hasFlag(bd, FlagHelper.flagForge)) {
             e.setDropItems(false);
-            var fd = ForgeStorage.load(block, plugin);
-            var world = block.getWorld();
-            var loc = block.getLocation().toCenterLocation();
-            if (fd.hammer != null && !fd.hammer.isEmpty()) {
-                ItemStack newHammer = InventoryHelpers.getFreshHammer(fd.hammer);
-                var oldDamage = fd.hammer.getData(DataComponentTypes.DAMAGE);
-                if (oldDamage != null && newHammer != null) {
-                    InventoryHelpers.damageTool(e.getPlayer(), newHammer, oldDamage);
-                    InventoryHelpers.copyEnchantments(fd.hammer, newHammer);
-                }
-                world.dropItemNaturally(loc, newHammer == null ? ItemStack.empty() : newHammer);
-            }
-            if (fd.material1 != null && !fd.material1.isEmpty())
-                world.dropItemNaturally(loc, InventoryHelpers.stripIFUUID(fd.material1));
-            if (fd.material2 != null && !fd.material2.isEmpty())
-                world.dropItemNaturally(loc, InventoryHelpers.stripIFUUID(fd.material2));
-            FlagHelper.removeFlag(bd, FlagHelper.flagForge);
-            FlagHelper.removeFlag(bd, ForgeStorage.hammer);
-            FlagHelper.removeFlag(bd, ForgeStorage.matFirst);
-            FlagHelper.removeFlag(bd, ForgeStorage.matSecond);
-            ForgeGUI.removeGUI(block);
-
-            world.dropItemNaturally(loc, ItemManager.createForge());
+            CustomBlocks.forge(block, bd, e.getPlayer());
         }
     }
 
-    private static void furnaces(Block block, CustomBlockData bd) {
-        var loc = block.getLocation().toCenterLocation();
-        var world = block.getWorld();
-
-        if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnace)) {
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnace);
+    private static void helve(BlockBreakEvent e, CustomBlockData bd, Block block) {
+        if (FlagHelper.hasFlag(bd, FlagHelper.flagHelveHead) || FlagHelper.hasFlag(bd, FlagHelper.flagHelveBase)) {
+            e.setDropItems(false);
+            CustomBlocks.helve(block, bd);
         }
+    }
 
-        if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier1)) {
-            world.dropItemNaturally(loc, ItemManager.createFurnace());
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnaceTier1);
-        } else if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier2)) {
-            world.dropItemNaturally(loc, ItemManager.createFurnaceCopper());
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnaceTier2);
-        } else if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier3)) {
-            world.dropItemNaturally(loc, ItemManager.createWroughtIronBlastFurnace());
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnaceTier3);
-        } else if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier3Alt)) {
-            world.dropItemNaturally(loc, ItemManager.createCopperOven());
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnaceTier3Alt);
-        } else if (FlagHelper.hasFlag(bd, FlagHelper.flagFurnaceTier4)) {
-            world.dropItemNaturally(loc, ItemManager.createBlastOven());
-            FlagHelper.removeFlag(bd, FlagHelper.flagFurnaceTier4);
+    private static void quern(BlockBreakEvent e, CustomBlockData bd, Block block) {
+        if (FlagHelper.hasFlag(bd, FlagHelper.flagQuern)) {
+            e.setDropItems(false);
+            CustomBlocks.quern(block, bd);
         }
     }
 
@@ -130,13 +99,15 @@ public class BlockBreakManager implements Listener {
     }
 
     private static void cutGrass(Player p, Block block, ItemStack tool) {
-        if (block.getType().equals(Material.SHORT_GRASS) || block.getType().equals(Material.TALL_GRASS)) {
+        var type = block.getType();
+        if (type == Material.SHORT_GRASS || type == Material.TALL_GRASS || type == Material.FERN || type == Material.LARGE_FERN) {
             if (FlagHelper.hasFlag(tool, FlagHelper.flagGrass)) {
                 InventoryHelpers.damageTool(p, tool);
 
                 if (Math.random() < 0.5) {
                     var count = 1;
-                    if (block.getType() == Material.TALL_GRASS) {
+                    // ferns count as large grass
+                    if (type != Material.SHORT_GRASS) {
                         count = 2;
                     }
 
@@ -158,7 +129,7 @@ public class BlockBreakManager implements Listener {
                 e.setCancelled(true);
                 if (carvesLeft > 0) {
                     Particle.CLOUD.builder().location(block.getLocation().toCenterLocation()).
-                            offset(0.33, 0.33, 0.33).count(15).extra(0.05).
+                            offset(0.33, 0.33, 0.33).count(15).speed(0.05).
                             receivers(32, true).spawn();
                     FlagHelper.setByteValue(bd, FlagHelper.flagRequiresCarving, carvesLeft - 1);
                     AdvancementManager.Carving.incrementProgression(e.getPlayer());
@@ -168,12 +139,11 @@ public class BlockBreakManager implements Listener {
                             receivers(32, true).spawn();
                     FlagHelper.removeFlag(bd, FlagHelper.flagRequiresCarving);
                     AdvancementManager.Carving.grant(e.getPlayer());
+                    CustomBlocks.clearModel(bd, block);
                 }
             } else {
                 e.setDropItems(false);
-                var item = ItemManager.createCraftingTable();
-                block.getWorld().dropItemNaturally(block.getLocation().toCenterLocation(), item);
-                bd.remove(FlagHelper.flagRequiresCarving);
+                CustomBlocks.uncarvedTable(block, bd);
             }
         }
     }
@@ -229,10 +199,8 @@ public class BlockBreakManager implements Listener {
             return;
 
         if (block.getType() == Material.COPPER_ORE || block.getType() == Material.DEEPSLATE_COPPER_ORE) {
-            // Remove vanilla drops
             e.getItems().clear();
 
-            // Determine tool tier
             int min, max;
             if (FlagHelper.hasFlag(tool, FlagHelper.flagPickTier1)) {
                 min = 1;
@@ -259,10 +227,8 @@ public class BlockBreakManager implements Listener {
             return;
 
         if (block.getType() == Material.COAL_ORE || block.getType() == Material.DEEPSLATE_COAL_ORE) {
-            // Remove vanilla drops
             e.getItems().clear();
 
-            // Determine tool tier
             int min, max;
             if (FlagHelper.hasFlag(tool, FlagHelper.flagPickTier1)) {
                 min = 1;
@@ -292,10 +258,8 @@ public class BlockBreakManager implements Listener {
             return;
 
         if (block.getType() == Material.IRON_ORE || block.getType() == Material.DEEPSLATE_IRON_ORE) {
-            // Remove vanilla drops
             e.getItems().clear();
 
-            // Determine tool tier
             int min, max;
             if (FlagHelper.hasFlag(tool, FlagHelper.flagPickTier1)) {
                 min = 0;
@@ -326,7 +290,7 @@ public class BlockBreakManager implements Listener {
         var block = e.getBlockState();
         if ((block.getType() == Material.COBBLESTONE || block.getType() == Material.STONE)
                 && FlagHelper.hasFlag(tool, FlagHelper.flagFlint)) {
-            var item = e.getBlock().getWorld().spawn(e.getBlock().getLocation(), Item.class,
+            var item = e.getBlock().getWorld().spawn(exposedSpawnPoint(e.getBlock(), e.getPlayer()), Item.class,
                     i -> i.setItemStack(ItemStack.of(Material.FLINT)));
 
             e.getItems().add(item);
@@ -344,7 +308,7 @@ public class BlockBreakManager implements Listener {
 
     private static void handaxeObtain(BlockDropItemEvent e, ItemStack tool, Player p) {
         if (e.getBlockState().getType() == Material.STONE && tool.isEmpty()) {
-            var item = e.getBlock().getWorld().spawn(e.getBlock().getLocation(), Item.class,
+            var item = e.getBlock().getWorld().spawn(exposedSpawnPoint(e.getBlock(), p), Item.class,
                     i -> i.setItemStack(ItemManager.createHandaxe()));
             e.getItems().add(item);
 
@@ -355,10 +319,19 @@ public class BlockBreakManager implements Listener {
         }
     }
 
+    private static final double BARE_HAND_STICK_CHANCE = 0.10;
+
+    private static void dropStick(BlockDropItemEvent e) {
+        ItemStack stick = ItemStack.of(Material.STICK);
+        var item = e.getBlock().getWorld().spawn(exposedSpawnPoint(e.getBlock(), e.getPlayer()), Item.class, i -> i.setItemStack(stick));
+        e.getItems().add(item);
+    }
+
     private static void stickObtain(BlockDropItemEvent e, ItemStack tool) {
         if (Tag.LEAVES.getValues().contains(e.getBlockState().getType())) {
             if (!FlagHelper.hasFlag(tool, FlagHelper.flagSticks)) {
                 e.getItems().removeIf(item -> item.getItemStack().getType() == Material.STICK);
+                if (tool.isEmpty() && Math.random() < BARE_HAND_STICK_CHANCE) dropStick(e);
             } else {
                 boolean found = false;
                 for (var item : e.getItems()) {
@@ -368,31 +341,43 @@ public class BlockBreakManager implements Listener {
                     }
                 }
 
-                if (!found) {
-                    ItemStack stick = ItemStack.of(Material.STICK);
-                    var item = e.getBlock().getWorld().spawn(e.getBlock().getLocation(), Item.class, i -> i.setItemStack(stick));
-                    e.getItems().add(item);
-                }
+                if (!found) dropStick(e);
 
                 AdvancementManager.Sticks.grant(e.getPlayer());
             }
         }
     }
 
+    // drop on the open side facing the player
+    private static Location exposedSpawnPoint(Block block, Player player) {
+        Location center = block.getLocation().toCenterLocation();
+        var toPlayer = player.getEyeLocation().toVector().subtract(center.toVector());
+
+        BlockFace best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (BlockFace face : new BlockFace[]{BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+            if (!block.getRelative(face).isPassable()) continue;
+
+            double score = face.getDirection().dot(toPlayer);
+            if (score > bestScore) {
+                best = face;
+                bestScore = score;
+            }
+        }
+        return best == null ? center : center.add(best.getDirection().multiply(0.7));
+    }
+
     private static int applyFortune(int base, int level) {
         if (level <= 0) return base;
 
-        int total = level + 2; // 2 no-bonus slots + L bonus slots
-        int roll = ThreadLocalRandom.current().nextInt(total); // 0..(total-1)
+        int total = level + 2;
+        int roll = ThreadLocalRandom.current().nextInt(total);
 
         if (roll <= 1) {
             return base; // no bonus
         }
 
-        // roll = 2 -> ×2
-        // roll = 3 -> ×3
-        // ...
-        // roll = (L+1) -> ×(L+1)
+        // roll 2..L+1 multiplies the drop, 0 and 1 give nothing extra
         return base * roll;
     }
 }

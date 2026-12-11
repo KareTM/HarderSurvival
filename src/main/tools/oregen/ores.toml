@@ -1,0 +1,141 @@
+# Ore clusters. Edit this, then run: python3 tools/oregen/generate.py
+#
+# Each [<ore>] has its blocks and cluster tiers. A [[<ore>.place]] replaces one vanilla placed feature (by its vanilla
+# name), so vanilla stops making that ore there and these clusters take over.
+#
+# tiers: weight is the chance of the tier, size is the vanilla blob size, offsets adds one blob per entry at a random
+#   [horizontal, vertical] offset from the first. Size is not a block count (a blob is overlapping spheres): size 10 gives
+#   about 8 blocks, 16 about 19, 32 about 104, 40 about 188, 64 about 683. generate.py --report simulates it, see blobsim.py.
+# place: count is the attempts per chunk (0 turns the vanilla feature off), height is the y range. Numbers are absolute,
+#   "bottom+N" and "top-N" are relative to the world limits. type is "uniform" or "trapezoid" (middle-heavy).
+#
+# Coal and iron are first drafts, count the ore in a fresh world and tune.
+
+[copper]
+stone = "minecraft:copper_ore"
+deepslate = "minecraft:deepslate_copper_ore"
+discard_on_air = 0.0
+
+[copper.tiers.small]
+weight = 70
+size = 14
+offsets = [[2, 1], [2, 1]]
+
+[copper.tiers.medium]
+weight = 25
+size = 18
+offsets = [[4, 2], [2, 1], [2, 1]]
+
+[copper.tiers.large]
+weight = 5
+size = 24
+offsets = [[4, 2], [4, 1], [2, 1], [2, 1]]
+
+[[copper.place]]
+feature = "ore_copper"
+count = 4
+height = { type = "trapezoid", min = -16, max = 112 }
+
+[[copper.place]]
+feature = "ore_copper_large"
+count = 4
+height = { type = "trapezoid", min = -16, max = 112 }
+
+# Vanilla reference for --report (not used to generate anything). Placement counts were read from vanilla's placed
+# features; the blob sizes are from memory and unverified.
+[[copper.vanilla]]
+feature = "ore_copper"
+count = 16
+size = 10
+
+
+[coal]
+stone = "minecraft:coal_ore"
+deepslate = "minecraft:deepslate_coal_ore"
+discard_on_air = 0.0
+
+[coal.tiers.small]
+weight = 60
+size = 14
+offsets = [[3, 2]]
+
+[coal.tiers.medium]
+weight = 30
+size = 18
+offsets = [[4, 2], [3, 2]]
+
+[coal.tiers.large]
+weight = 10
+size = 24
+offsets = [[4, 2], [4, 2], [3, 1]]
+
+[[coal.place]]
+feature = "ore_coal_upper"
+count = 10
+height = { type = "uniform", min = 136, max = "top" }
+
+[[coal.place]]
+feature = "ore_coal_lower"
+count = 9
+height = { type = "trapezoid", min = 0, max = 192 }
+
+[[coal.vanilla]]
+feature = "ore_coal_upper"
+count = 30
+size = 17
+
+[[coal.vanilla]]
+feature = "ore_coal_lower"
+count = 20
+size = 17
+
+
+[iron]
+stone = "minecraft:iron_ore"
+deepslate = "minecraft:deepslate_iron_ore"
+discard_on_air = 0.0
+
+[iron.tiers.small]
+weight = 50
+size = 9
+offsets = [[2, 1]]
+
+[iron.tiers.medium]
+weight = 35
+size = 14
+offsets = [[3, 2], [2, 1]]
+
+[iron.tiers.large]
+weight = 15
+size = 20
+offsets = [[4, 2], [3, 1], [2, 1]]
+
+[[iron.place]]
+feature = "ore_iron_upper"
+count = 6
+height = { type = "trapezoid", min = 80, max = 384 }
+
+[[iron.place]]
+feature = "ore_iron_middle"
+count = 4
+height = { type = "trapezoid", min = -40, max = 56 }
+
+[[iron.place]]
+feature = "ore_iron_small"
+count = 0
+height = { type = "uniform", min = "bottom", max = 72 }
+
+[[iron.vanilla]]
+feature = "ore_iron_upper"
+count = 90
+size = 9
+
+[[iron.vanilla]]
+feature = "ore_iron_middle"
+count = 10
+size = 9
+
+[[iron.vanilla]]
+feature = "ore_iron_small"
+count = 10
+size = 4

@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:sequence",
+  "features": [
+    {
+      "feature": "karehardsurvival:coal_small",
+      "placement": []
+    },
+    {
+      "feature": "karehardsurvival:coal_small",
+      "placement": [
+        {
+          "type": "minecraft:offset",
+          "x": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 3,
+            "min_inclusive": -3
+          },
+          "y": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 2,
+            "min_inclusive": -2
+          },
+          "z": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 3,
+            "min_inclusive": -3
+          }
+        }
+      ]
+    }
+  ]
+}

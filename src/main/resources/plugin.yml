@@ -1,16 +1,22 @@
 name: KareHardSurvival
 version: ${version}
 main: kare.kareHardSurvival.KareHardSurvival
-api-version: '1.21.10'
+api-version: '26.2'
 authors: [ Kare ]
 description: Makes the early game harder
 softdepend: [UltimateAdvancementAPI]
 commands:
   migrateitem:
-    description: Migrate the item in your main hand
-    usage: /migrateitem
+    description: Migrate the item in your main hand, or your whole inventory with 'all'
+    usage: /migrateitem [all]
     permission: karehardsurvival.upgrade
+  progressionhint:
+    description: Turn off the notification that points new players to the progression tree
+    usage: /progressionhint off
+    permission: karehardsurvival.hint
 
 permissions:
   karehardsurvival.upgrade:
+    default: true
+  karehardsurvival.hint:
     default: true

@@ -1,11 +1,11 @@
-package kare.kareHardSurvival.Helpers;
+package kare.kareHardSurvival.Helpers.Forge;
 
 import com.jeff_media.customblockdata.CustomBlockData;
 import kare.kareHardSurvival.GUI.ForgeGUI;
+import kare.kareHardSurvival.Helpers.ItemStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -24,12 +24,9 @@ public class ForgeStorage {
 
         ForgeGUI.ForgeData data = new ForgeGUI.ForgeData();
 
-        if (cbd.has(hammer))
-            data.hammer = ItemStack.deserializeBytes(Objects.requireNonNull(cbd.get(hammer, PersistentDataType.BYTE_ARRAY)));
-        if (cbd.has(matFirst))
-            data.material1 = ItemStack.deserializeBytes(Objects.requireNonNull(cbd.get(matFirst, PersistentDataType.BYTE_ARRAY)));
-        if (cbd.has(matSecond))
-            data.material2 = ItemStack.deserializeBytes(Objects.requireNonNull(cbd.get(matSecond, PersistentDataType.BYTE_ARRAY)));
+        data.hammer = ItemStorage.read(cbd, hammer);
+        data.material1 = ItemStorage.read(cbd, matFirst);
+        data.material2 = ItemStorage.read(cbd, matSecond);
         if (cbd.has(recipe))
             data.selectedRecipe = new NamespacedKey(plugin, Objects.requireNonNull(cbd.get(recipe, PersistentDataType.STRING)));
 
@@ -39,18 +36,9 @@ public class ForgeStorage {
     public static void save(Block block, ForgeGUI.ForgeData data, Plugin plugin) {
         CustomBlockData cbd = new CustomBlockData(block, plugin);
 
-        if (data.hammer != null && !data.hammer.isEmpty())
-            cbd.set(hammer, PersistentDataType.BYTE_ARRAY, data.hammer.serializeAsBytes());
-        else
-            cbd.remove(hammer);
-        if (data.material1 != null && !data.material1.isEmpty())
-            cbd.set(matFirst, PersistentDataType.BYTE_ARRAY, data.material1.serializeAsBytes());
-        else
-            cbd.remove(matFirst);
-        if (data.material2 != null && !data.material2.isEmpty())
-            cbd.set(matSecond, PersistentDataType.BYTE_ARRAY, data.material2.serializeAsBytes());
-        else
-            cbd.remove(matSecond);
+        ItemStorage.write(cbd, hammer, data.hammer);
+        ItemStorage.write(cbd, matFirst, data.material1);
+        ItemStorage.write(cbd, matSecond, data.material2);
         if (data.selectedRecipe != null)
             cbd.set(recipe, PersistentDataType.STRING, data.selectedRecipe.getKey());
         else

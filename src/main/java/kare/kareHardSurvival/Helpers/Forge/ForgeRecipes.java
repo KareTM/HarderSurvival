@@ -1,8 +1,12 @@
-package kare.kareHardSurvival.Helpers;
+package kare.kareHardSurvival.Helpers.Forge;
 
+import com.fren_gor.ultimateAdvancementAPI.advancement.Advancement;
 import kare.kareHardSurvival.Advancements.AdvancementManager;
+import kare.kareHardSurvival.Helpers.FlagHelper;
 import kare.kareHardSurvival.Helpers.Granter.Granter;
 import kare.kareHardSurvival.Helpers.Granter.GranterBuilder;
+import kare.kareHardSurvival.Helpers.InventoryHelpers;
+import kare.kareHardSurvival.Helpers.RecipeKeyList;
 import kare.kareHardSurvival.Items.ItemManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -11,10 +15,12 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
+import java.util.function.Supplier;
 
 public class ForgeRecipes {
     private static final Map<NamespacedKey, ForgeRecipe> recipes = new LinkedHashMap<>() {
@@ -29,6 +35,8 @@ public class ForgeRecipes {
                     ItemManager.createForgedCopperHammer(), 7, ItemManager.createHeatedCopper().asQuantity(5), ItemStack.of(Material.STICK, 2)));
             put(RecipeKeyList.copperSword, new ForgeRecipe(RecipeKeyList.copperSword, Component.text("Forged Copper Sword"),
                     ItemManager.createForgedCopperSword(), 4, ItemManager.createHeatedCopper().asQuantity(2), ItemStack.of(Material.STICK, 1)));
+            put(RecipeKeyList.copperProPick, new ForgeRecipe(RecipeKeyList.copperProPick, Component.text("Forged Copper Prospector Pickaxe"),
+                    ItemManager.createForgedCopperProspectorPick(), 6, ItemManager.createHeatedCopper().asQuantity(4), ItemStack.of(Material.STICK, 2)));
             put(RecipeKeyList.copperHelmet, new ForgeRecipe(RecipeKeyList.copperHelmet, Component.text("Copper Helmet"),
                     ItemStack.of(Material.COPPER_HELMET), 7, ItemManager.createHeatedCopper().asQuantity(5)));
             put(RecipeKeyList.copperChestplate, new ForgeRecipe(RecipeKeyList.copperChestplate, Component.text("Copper Chestplate"),
@@ -39,6 +47,10 @@ public class ForgeRecipes {
                     ItemStack.of(Material.COPPER_BOOTS), 6, ItemManager.createHeatedCopper().asQuantity(4)));
             put(RecipeKeyList.wroughtIron, new ForgeRecipe(RecipeKeyList.wroughtIron, Component.text("Wrought Iron Ingot"),
                     ItemManager.createWroughtIron(), 10, ItemManager.createIronBloom().asQuantity(1)));
+            put(RecipeKeyList.wroughtIronRich, new ForgeRecipe(RecipeKeyList.wroughtIronRich, Component.text("Wrought Iron Ingot"),
+                    ItemManager.createWroughtIron().asQuantity(4), 20, ItemManager.createRichBloom().asQuantity(1)));
+            put(RecipeKeyList.wroughtIronPure, new ForgeRecipe(RecipeKeyList.wroughtIronPure, Component.text("Wrought Iron Ingot"),
+                    ItemManager.createWroughtIron().asQuantity(2), 12, ItemManager.createPureIronBloom().asQuantity(1)));
             put(RecipeKeyList.ironAxe, new ForgeRecipe(RecipeKeyList.ironAxe, Component.text("Wrought Iron Axe"),
                     ItemManager.createWroughtIronAxe(), 9, ItemManager.createWroughtIron().asQuantity(3), ItemStack.of(Material.STICK, 2)));
             put(RecipeKeyList.ironPick, new ForgeRecipe(RecipeKeyList.ironPick, Component.text("Wrought Iron Pickaxe"),
@@ -49,6 +61,8 @@ public class ForgeRecipes {
                     ItemManager.createWroughtIronHammer(), 15, ItemManager.createWroughtIron().asQuantity(5), ItemStack.of(Material.STICK, 2)));
             put(RecipeKeyList.ironSword, new ForgeRecipe(RecipeKeyList.ironSword, Component.text("Wrought Iron Sword"),
                     ItemManager.createWroughtIronSword(), 7, ItemManager.createWroughtIron().asQuantity(2), ItemStack.of(Material.STICK, 1)));
+            put(RecipeKeyList.ironProPick, new ForgeRecipe(RecipeKeyList.ironProPick, Component.text("Wrought Iron Prospector Pickaxe"),
+                    ItemManager.createWroughtIronProspectorPick(), 10, ItemManager.createWroughtIron().asQuantity(4), ItemStack.of(Material.STICK, 2)));
             put(RecipeKeyList.ironHelmet, new ForgeRecipe(RecipeKeyList.ironHelmet, Component.text("Wrought Iron Helmet"),
                     ItemStack.of(Material.IRON_HELMET), 16, ItemManager.createWroughtIron().asQuantity(5)));
             put(RecipeKeyList.ironChestplate, new ForgeRecipe(RecipeKeyList.ironChestplate, Component.text("Wrought Iron Chestplate"),
@@ -57,8 +71,6 @@ public class ForgeRecipes {
                     ItemStack.of(Material.IRON_LEGGINGS), 18, ItemManager.createWroughtIron().asQuantity(7)));
             put(RecipeKeyList.ironBoots, new ForgeRecipe(RecipeKeyList.ironBoots, Component.text("Wrought Iron Boots"),
                     ItemStack.of(Material.IRON_BOOTS), 14, ItemManager.createWroughtIron().asQuantity(4)));
-            put(RecipeKeyList.wroughtIronRich, new ForgeRecipe(RecipeKeyList.wroughtIronRich, Component.text("Wrought Iron Ingot"),
-                    ItemManager.createWroughtIron().asQuantity(4), 20, ItemManager.createRichBloom().asQuantity(1)));
             put(RecipeKeyList.steelIngot, new ForgeRecipe(RecipeKeyList.steelIngot, Component.text("Steel Ingot"),
                     ItemManager.createSteel(), 22, ItemManager.createSteelBillet().asQuantity(1)));
             put(RecipeKeyList.steelAxe, new ForgeRecipe(RecipeKeyList.steelAxe, Component.text("Steel Axe"),
@@ -84,19 +96,95 @@ public class ForgeRecipes {
         }
     };
 
+    // the advancement that unlocks each recipe, unlisted = from the start
+    private static final Map<NamespacedKey, Supplier<Advancement>> UNLOCKS = new HashMap<>();
+
+    static {
+        unlock(() -> AdvancementManager.IronBloom, RecipeKeyList.wroughtIron);
+        unlock(() -> AdvancementManager.RichBloom, RecipeKeyList.wroughtIronRich);
+        unlock(() -> AdvancementManager.PureIron, RecipeKeyList.wroughtIronPure);
+        unlock(() -> AdvancementManager.WroughtIron, RecipeKeyList.ironAxe, RecipeKeyList.ironPick, RecipeKeyList.ironShovel,
+                RecipeKeyList.ironHammer, RecipeKeyList.ironSword, RecipeKeyList.ironProPick, RecipeKeyList.ironHelmet,
+                RecipeKeyList.ironChestplate, RecipeKeyList.ironLeggings, RecipeKeyList.ironBoots);
+        unlock(() -> AdvancementManager.SteelBillet, RecipeKeyList.steelIngot);
+        unlock(() -> AdvancementManager.SteelIngot, RecipeKeyList.steelAxe, RecipeKeyList.steelPick, RecipeKeyList.steelProPick,
+                RecipeKeyList.steelShovel, RecipeKeyList.steelHammer, RecipeKeyList.steelSword, RecipeKeyList.steelHelmet,
+                RecipeKeyList.steelChestplate, RecipeKeyList.steelLeggings, RecipeKeyList.steelBoots);
+    }
+
+    private static final Set<NamespacedKey> IRON_FORGE_ONLY = Set.of(RecipeKeyList.steelIngot, RecipeKeyList.steelAxe,
+            RecipeKeyList.steelPick, RecipeKeyList.steelProPick, RecipeKeyList.steelShovel, RecipeKeyList.steelHammer,
+            RecipeKeyList.steelSword, RecipeKeyList.steelHelmet, RecipeKeyList.steelChestplate,
+            RecipeKeyList.steelLeggings, RecipeKeyList.steelBoots);
+
+    public static boolean requiresIronForge(ForgeRecipe recipe) {
+        return IRON_FORGE_ONLY.contains(recipe.key);
+    }
+
+    private static void unlock(Supplier<Advancement> advancement, NamespacedKey... keys) {
+        for (NamespacedKey key : keys) UNLOCKS.put(key, advancement);
+    }
+
+    // single input slot, ingot recipes only
+    private static final List<NamespacedKey> HELVE_RECIPES = List.of(RecipeKeyList.wroughtIron, RecipeKeyList.wroughtIronRich,
+            RecipeKeyList.wroughtIronPure, RecipeKeyList.steelIngot);
+
+    // lore from the helve gui must not break matching
+    private static ItemStack unlored(ItemStack stack) {
+        ItemStack copy = stack.clone();
+        copy.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.LORE);
+        return copy;
+    }
+
+    public static ForgeRecipe helveRecipeFor(ItemStack input) {
+        if (input == null || input.isEmpty()) return null;
+
+        ItemStack probe = unlored(InventoryHelpers.stripIFUUID(input.asOne()));
+        for (NamespacedKey key : HELVE_RECIPES) {
+            ForgeRecipe recipe = recipes.get(key);
+            if (recipe != null && recipe.itemsRequirement.size() == 1
+                    && unlored(recipe.itemsRequirement.get(0).asOne()).equals(probe)) return recipe;
+        }
+        return null;
+    }
+
+    public static int getTupReduction(ItemStack tup) {
+        if (FlagHelper.hasFlag(tup, FlagHelper.flagTupSteel)) return 50;
+        if (FlagHelper.hasFlag(tup, FlagHelper.flagTupIron)) return 25;
+        return 0;
+    }
+
+    public static int actionsFor(ForgeRecipe recipe, int reduction) {
+        return Math.max((int) Math.round((100.0 - reduction) * recipe.actionCount / 100.0), 1);
+    }
+
+    public static boolean isUnlocked(Player player, ForgeRecipe recipe) {
+        Supplier<Advancement> unlock = UNLOCKS.get(recipe.key);
+        if (unlock == null) return true;
+
+        Advancement advancement = unlock.get();
+        return advancement.getProgression(player) >= advancement.getMaxProgression();
+    }
+
     public static List<Granter> rules = List.of(
             GranterBuilder.of(ItemManager.createForgedCopperPick()).grant(AdvancementManager.ForgedPickaxe).build(),
             GranterBuilder.of(ItemManager.createForgedCopperHammer()).grant(AdvancementManager.ForgedHammer).build(),
             GranterBuilder.of(ItemStack.of(Material.COPPER_HELMET))
                     .addItems(List.of(ItemStack.of(Material.COPPER_CHESTPLATE), ItemStack.of(Material.COPPER_LEGGINGS),
                             ItemStack.of(Material.COPPER_BOOTS))).grant(AdvancementManager.SuitedUp).build(),
-            GranterBuilder.of(ItemManager.createWroughtIron()).discover(RecipeKeyList.furnaceIron).grant(AdvancementManager.WroughtIron).build(),
+            // pure iron skips the bloom steps, grant them here
+            GranterBuilder.of(ItemManager.createWroughtIron()).discover(RecipeKeyList.furnaceIron, RecipeKeyList.ironForge, RecipeKeyList.ironQuern,
+                    RecipeKeyList.helve, RecipeKeyList.wroughtIronTup)
+                    .grant(AdvancementManager.IronBurden).grant(AdvancementManager.IronBloom).grant(AdvancementManager.WroughtIron).build(),
             GranterBuilder.of(ItemManager.createWroughtIronHammer()).grant(AdvancementManager.IronHammer).build(),
             GranterBuilder.of(ItemManager.createWroughtIronPick()).grant(AdvancementManager.IronPick).build(),
             GranterBuilder.of(ItemStack.of(Material.IRON_HELMET))
                     .addItems(List.of(ItemStack.of(Material.IRON_CHESTPLATE), ItemStack.of(Material.IRON_LEGGINGS),
                             ItemStack.of(Material.IRON_BOOTS))).grant(AdvancementManager.IronArmor).build(),
-            GranterBuilder.of(ItemManager.createSteel()).grant(AdvancementManager.SteelIngot).build(),
+            GranterBuilder.of(ItemManager.createForgedCopperProspectorPick()).addItems(List.of(
+                    ItemManager.createWroughtIronProspectorPick(), ItemManager.createSteelProspectorPick()))
+                    .grant(AdvancementManager.Prospecting).build(),
+            GranterBuilder.of(ItemManager.createSteel()).discover(RecipeKeyList.steelTup).grant(AdvancementManager.SteelIngot).build(),
             GranterBuilder.of(ItemManager.createSteelHammer()).grant(AdvancementManager.SteelHammer).build(),
             GranterBuilder.of(ItemManager.createSteelPick()).grant(AdvancementManager.SteelPick).build(),
             GranterBuilder.of(ItemManager.createSteelHelmet()).addItems(List.of(ItemManager.createSteelChestplate(),
@@ -188,7 +276,7 @@ public class ForgeRecipes {
                         append(Component.text(usedCount).color(NamedTextColor.RED)).
                         append(Component.text(" actions").decoration(TextDecoration.ITALIC, false)));
                 add(Component.text(""));
-                add(Component.text("Click to cycle").decoration(TextDecoration.ITALIC, false));
+                add(Component.text("Click to select").decoration(TextDecoration.ITALIC, false));
             }
         });
     }

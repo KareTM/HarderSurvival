@@ -1,0 +1,55 @@
+{
+  "type": "minecraft:sequence",
+  "features": [
+    {
+      "feature": "karehardsurvival:coal_medium",
+      "placement": []
+    },
+    {
+      "feature": "karehardsurvival:coal_medium",
+      "placement": [
+        {
+          "type": "minecraft:offset",
+          "x": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 4,
+            "min_inclusive": -4
+          },
+          "y": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 2,
+            "min_inclusive": -2
+          },
+          "z": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 4,
+            "min_inclusive": -4
+          }
+        }
+      ]
+    },
+    {
+      "feature": "karehardsurvival:coal_medium",
+      "placement": [
+        {
+          "type": "minecraft:offset",
+          "x": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 3,
+            "min_inclusive": -3
+          },
+          "y": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 2,
+            "min_inclusive": -2
+          },
+          "z": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 3,
+            "min_inclusive": -3
+          }
+        }
+      ]
+    }
+  ]
+}

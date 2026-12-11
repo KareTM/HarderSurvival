@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:weighted_random_selector",
+  "features": [
+    {
+      "data": {
+        "feature": "karehardsurvival:iron_cluster_small",
+        "placement": []
+      },
+      "weight": 50
+    },
+    {
+      "data": {
+        "feature": "karehardsurvival:iron_cluster_medium",
+        "placement": []
+      },
+      "weight": 35
+    },
+    {
+      "data": {
+        "feature": "karehardsurvival:iron_cluster_large",
+        "placement": []
+      },
+      "weight": 15
+    }
+  ]
+}

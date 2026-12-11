@@ -43,7 +43,7 @@ public class TreeStripper {
         List<Block> stripped = playerStripped.computeIfAbsent(uuid, k -> new ArrayList<>());
 
         if (!isStrippedLog(type)) {
-            // New tree -> start progress
+            // new tree
             queue.clear();
             stripped.clear();
             queue.addAll(findNeighbors(block));
@@ -52,7 +52,7 @@ public class TreeStripper {
 
             firstBreak = true;
         } else {
-            // Existing tree in progress -> strip one block
+            // tree in progress
             if (queue.isEmpty()) {
                 e.setDropItems(true);
                 return;
@@ -64,7 +64,7 @@ public class TreeStripper {
             queue.addAll(findNeighbors(next).stream().filter(n -> !queue.contains(n)).toList());
         }
 
-        // Finalization: all logs stripped
+        // last log done
         if (queue.isEmpty() && !firstBreak) {
             for (Block b : stripped) {
                 b.breakNaturally();
@@ -102,16 +102,13 @@ public class TreeStripper {
         return Material.valueOf("STRIPPED_" + log.name());
     }
 
-    /**
-     * Returns horizontal + above + diagonal above logs
-     */
     private List<Block> findNeighbors(Block block) {
         List<Block> neighbors = new ArrayList<>();
         var COMBINED = new ArrayList<BlockFace>();
         COMBINED.addAll(Arrays.asList(HORIZONTAL));
         COMBINED.addAll(Arrays.asList(DIAGONAL));
 
-        // Horizontal
+        // sides
         for (BlockFace face : COMBINED) {
             Block adj = block.getRelative(face);
             if (isLog(adj.getType()) && !isStrippedLog(adj.getType())) {
@@ -119,11 +116,11 @@ public class TreeStripper {
             }
         }
 
-        // Directly above
+        // above
         Block above = block.getRelative(BlockFace.UP);
         if (isLog(above.getType()) && !isStrippedLog(above.getType())) neighbors.add(above);
 
-        // Diagonals above (branches)
+        // diagonals above
         for (BlockFace diag : COMBINED) {
             Block b = block.getRelative(diag).getRelative(BlockFace.UP);
             if (isLog(b.getType()) && !isStrippedLog(b.getType())) neighbors.add(b);

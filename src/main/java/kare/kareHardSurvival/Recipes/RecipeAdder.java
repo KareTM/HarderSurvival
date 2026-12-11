@@ -2,12 +2,18 @@ package kare.kareHardSurvival.Recipes;
 
 import kare.kareHardSurvival.Helpers.RecipeKeyList;
 import kare.kareHardSurvival.Items.ItemManager;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.PotionContents;
+import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.tag.TagKey;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.Server;
 import org.bukkit.Tag;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,8 +40,12 @@ public class RecipeAdder {
         s.addRecipe(terracotta());
         s.addRecipe(furnace());
         s.addRecipe(copperNugget());
+        s.addRecipe(copperNuggetFromCrushed());
+        s.addRecipe(copperNuggetFromDust());
         s.addRecipe(copperIngot());
         s.addRecipe(copperNuggetBlast());
+        s.addRecipe(copperNuggetBlastFromCrushed());
+        s.addRecipe(copperNuggetBlastFromDust());
         s.addRecipe(copperIngotBlast());
         s.addRecipe(copperPick());
         s.addRecipe(copperAxe());
@@ -46,7 +56,9 @@ public class RecipeAdder {
         s.addRecipe(heatedCopperBlast());
         s.addRecipe(copperHammer());
         s.addRecipe(copperSword());
+        s.addRecipe(shield());
         s.addRecipe(forge());
+        s.addRecipe(ironForge());
         s.addRecipe(stonecutter());
         s.addRecipe(ironBloom());
         s.addRecipe(ironBloomBlast());
@@ -54,6 +66,11 @@ public class RecipeAdder {
         s.addRecipe(castIronBlast());
         s.addRecipe(ironBurden());
         s.addRecipe(denseIronOre());
+        s.addRecipe(castIronFromPellet());
+        s.addRecipe(castIronBlastFromPellet());
+        s.addRecipe(pureIronBurden());
+        s.addRecipe(pureIronBloom());
+        s.addRecipe(pureIronBloomBlast());
         s.addRecipe(furnaceIron());
         s.addRecipe(coalCoke());
         s.addRecipe(charcoalCoke());
@@ -67,6 +84,18 @@ public class RecipeAdder {
         s.addRecipe(highCarbonBurden());
         s.addRecipe(pigIronMass());
         s.addRecipe(steelBilletFromPigIron());
+        s.addRecipe(quernStone());
+        s.addRecipe(quern());
+        s.addRecipe(ironQuern());
+        s.addRecipe(helve());
+        s.addRecipe(dough());
+        s.addRecipe(doughBatch(RecipeKeyList.doughTwo, 2));
+        s.addRecipe(doughBatch(RecipeKeyList.doughThree, 3));
+        s.addRecipe(doughBatch(RecipeKeyList.doughFour, 4));
+        s.addRecipe(bread());
+        s.addRecipe(breadCampfire());
+        s.addRecipe(wroughtIronTup());
+        s.addRecipe(steelTup());
 
         for (var recipe : planksSplitting())
             s.addRecipe(recipe);
@@ -92,7 +121,7 @@ public class RecipeAdder {
         recipe.shape("FFT", "FS ", " S ");
         recipe.setIngredient('F', Material.FLINT);
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
 
         return recipe;
     }
@@ -113,7 +142,7 @@ public class RecipeAdder {
         recipe.shape("F  ", "S  ", "T  ");
         recipe.setIngredient('F', Material.FLINT);
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
 
         return recipe;
     }
@@ -123,7 +152,7 @@ public class RecipeAdder {
         var item = ItemManager.createCraftingTable();
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.unfinishedCraftingTable, item);
         recipe.shape("PP", "PP");
-        recipe.setIngredient('P', new RecipeChoice.MaterialChoice(Tag.PLANKS));
+        recipe.setIngredient('P', itemTag(Tag.PLANKS));
 
         return recipe;
     }
@@ -134,7 +163,7 @@ public class RecipeAdder {
         recipe.shape("FFF", "TS ", " S ");
         recipe.setIngredient('F', Material.FLINT);
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         return recipe;
     }
 
@@ -144,7 +173,7 @@ public class RecipeAdder {
         recipe.shape(" F ", "TS ", " S ");
         recipe.setIngredient('F', Material.FLINT);
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         return recipe;
     }
 
@@ -164,7 +193,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.campfire, item);
         recipe.shape(" S ", "SLS");
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('L', new RecipeChoice.MaterialChoice(Tag.LOGS));
+        recipe.setIngredient('L', itemTag(Tag.LOGS));
 
         return recipe;
     }
@@ -188,25 +217,69 @@ public class RecipeAdder {
     FurnaceRecipe copperNugget() {
         var item = ItemStack.of(Material.COPPER_NUGGET);
 
-        return new FurnaceRecipe(RecipeKeyList.copperNugget, item, Material.RAW_COPPER, 0.5f, 200);
+        var recipe = new FurnaceRecipe(RecipeKeyList.copperNugget, item, Material.RAW_COPPER, 0.5f, 200);
+        recipe.setGroup("copper_nugget");
+        return recipe;
+    }
+
+    FurnaceRecipe copperNuggetFromCrushed() {
+        var item = ItemStack.of(Material.COPPER_NUGGET);
+
+        var recipe = new FurnaceRecipe(RecipeKeyList.copperNuggetFromCrushed, item, RecipeChoice.exactChoice(ItemManager.createCrushedCopper()), 0.5f, 150);
+        recipe.setGroup("copper_nugget");
+        return recipe;
+    }
+
+    FurnaceRecipe copperNuggetFromDust() {
+        var item = ItemStack.of(Material.COPPER_NUGGET);
+
+        var recipe = new FurnaceRecipe(RecipeKeyList.copperNuggetFromDust, item, RecipeChoice.exactChoice(ItemManager.createCopperDust()), 0.5f, 120);
+        recipe.setGroup("copper_nugget");
+        return recipe;
     }
 
     FurnaceRecipe copperIngot() {
-        var item = ItemManager.createCopper();
+        var item = ItemStack.of(Material.COPPER_INGOT);
 
-        return new FurnaceRecipe(RecipeKeyList.copperIngot, item, Material.RAW_COPPER_BLOCK, 2.5f, 1600);
+        return new FurnaceRecipe(RecipeKeyList.copperIngot, item, Material.RAW_COPPER_BLOCK, 2.5f, 1200);
     }
 
     BlastingRecipe copperNuggetBlast() {
         var item = ItemStack.of(Material.COPPER_NUGGET);
 
-        return new BlastingRecipe(RecipeKeyList.copperNuggetBlast, item, Material.RAW_COPPER, 0.5f, 100);
+        var recipe = new BlastingRecipe(RecipeKeyList.copperNuggetBlast, item, Material.RAW_COPPER, 0.5f, 100);
+        recipe.setGroup("copper_nugget");
+        return recipe;
+    }
+
+    BlastingRecipe copperNuggetBlastFromCrushed() {
+        var item = ItemStack.of(Material.COPPER_NUGGET);
+
+        var recipe = new BlastingRecipe(RecipeKeyList.copperNuggetBlastFromCrushed, item, RecipeChoice.exactChoice(ItemManager.createCrushedCopper()), 0.5f, 75);
+        recipe.setGroup("copper_nugget");
+        return recipe;
+    }
+
+    BlastingRecipe copperNuggetBlastFromDust() {
+        var item = ItemStack.of(Material.COPPER_NUGGET);
+
+        var recipe = new BlastingRecipe(RecipeKeyList.copperNuggetBlastFromDust, item, RecipeChoice.exactChoice(ItemManager.createCopperDust()), 0.5f, 60);
+        recipe.setGroup("copper_nugget");
+        return recipe;
     }
 
     BlastingRecipe copperIngotBlast() {
         var item = ItemStack.of(Material.COPPER_INGOT);
 
-        return new BlastingRecipe(RecipeKeyList.copperIngotBlast, item, Material.RAW_COPPER_BLOCK, 2.5f, 800);
+        return new BlastingRecipe(RecipeKeyList.copperIngotBlast, item, Material.RAW_COPPER_BLOCK, 2.5f, 600);
+    }
+
+    ShapedRecipe shield() {
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.shield, ItemStack.of(Material.SHIELD));
+        recipe.shape("PCP", "PPP", " P ");
+        recipe.setIngredient('P', itemTag(Tag.PLANKS));
+        recipe.setIngredient('C', Material.COPPER_INGOT);
+        return recipe;
     }
 
     ShapedRecipe copperPick() {
@@ -215,7 +288,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.copperPick, item);
         recipe.shape("CCC", "TS ", " S ");
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         recipe.setIngredient('C', Material.COPPER_INGOT);
         return recipe;
     }
@@ -226,7 +299,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.copperAxe, item);
         recipe.shape("CCT", "CS ", " S ");
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         recipe.setIngredient('C', Material.COPPER_INGOT);
         return recipe;
     }
@@ -237,7 +310,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.copperShovel, item);
         recipe.shape(" C ", "TS ", " S ");
         recipe.setIngredient('S', Material.STICK);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         recipe.setIngredient('C', Material.COPPER_INGOT);
         return recipe;
     }
@@ -258,7 +331,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.furnaceCopper, item);
         recipe.shape("CCC", "CFC", "CCC");
         recipe.setIngredient('C', Material.COPPER_INGOT);
-        recipe.setIngredient('F',new RecipeChoice.ExactChoice(ItemManager.createFurnaceCore()));
+        recipe.setIngredient('F',RecipeChoice.exactChoice(ItemManager.createFurnaceCore()));
 
         return recipe;
     }
@@ -282,7 +355,7 @@ public class RecipeAdder {
         recipe.shape("CCC", "CSC", " ST");
         recipe.setIngredient('S', Material.STICK);
         recipe.setIngredient('C', Material.COPPER_INGOT);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
         return recipe;
     }
 
@@ -293,7 +366,16 @@ public class RecipeAdder {
         recipe.shape(" C ", " C ", " ST");
         recipe.setIngredient('S', Material.STICK);
         recipe.setIngredient('C', Material.COPPER_INGOT);
-        recipe.setIngredient('T', new RecipeChoice.ExactChoice(ItemManager.createTwine()));
+        recipe.setIngredient('T', twineOrString());
+        return recipe;
+    }
+
+    ShapedRecipe ironForge() {
+        var item = ItemManager.createIronForge();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.ironForge, item);
+        recipe.shape("III", "IFI", "III");
+        recipe.setIngredient('F', RecipeChoice.exactChoice(ItemManager.createForge()));
+        recipe.setIngredient('I', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
         return recipe;
     }
 
@@ -302,7 +384,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.forge, item);
         recipe.shape("CCC", "CTC", "CCC");
         recipe.setIngredient('T', Material.CRAFTING_TABLE);
-        recipe.setIngredient('C', new RecipeChoice.ExactChoice(ItemManager.createHeatedCopper()));
+        recipe.setIngredient('C', RecipeChoice.exactChoice(ItemManager.createHeatedCopper()));
         return recipe;
     }
 
@@ -335,28 +417,62 @@ public class RecipeAdder {
         return recipe;
     }
 
+    FurnaceRecipe castIronFromPellet() {
+        var item = ItemManager.createCastIron();
+
+        return new FurnaceRecipe(RecipeKeyList.castIronFromPellet, item, RecipeChoice.exactChoice(ItemManager.createIronPellet()), 0.75f, 200);
+    }
+
+    BlastingRecipe castIronBlastFromPellet() {
+        var item = ItemManager.createCastIron();
+
+        return new BlastingRecipe(RecipeKeyList.castIronBlastFromPellet, item, RecipeChoice.exactChoice(ItemManager.createIronPellet()), 0.75f, 100);
+    }
+
+    ShapedRecipe pureIronBurden() {
+        var item = ItemManager.createPureIronBurden();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.pureIronBurden, item);
+        recipe.shape("DDD", "CCC", "DDD");
+        recipe.setIngredient('D', RecipeChoice.exactChoice(ItemManager.createIronDust()));
+        recipe.setIngredient('C', RecipeChoice.exactChoice(ItemManager.createCharcoalDust()));
+
+        return recipe;
+    }
+
+    FurnaceRecipe pureIronBloom() {
+        var item = ItemManager.createPureIronBloom();
+
+        return new FurnaceRecipe(RecipeKeyList.pureIronBloom, item, RecipeChoice.exactChoice(ItemManager.createPureIronBurden()), 1.0f, 700);
+    }
+
+    BlastingRecipe pureIronBloomBlast() {
+        var item = ItemManager.createPureIronBloom();
+
+        return new BlastingRecipe(RecipeKeyList.pureIronBloomBlast, item, RecipeChoice.exactChoice(ItemManager.createPureIronBurden()), 1.0f, 350);
+    }
+
     FurnaceRecipe castIron() {
         var item = ItemManager.createCastIron();
 
-        return new FurnaceRecipe(RecipeKeyList.castIron, item, new RecipeChoice.ExactChoice(ItemManager.createDenseIronOre()), 0.75f, 400);
+        return new FurnaceRecipe(RecipeKeyList.castIron, item, RecipeChoice.exactChoice(ItemManager.createDenseIronOre()), 0.75f, 400);
     }
 
     FurnaceRecipe ironBloom() {
         var item = ItemManager.createIronBloom();
 
-        return new FurnaceRecipe(RecipeKeyList.ironBloom, item, new RecipeChoice.ExactChoice(ItemManager.createIronBurden()), 1.0f, 800);
+        return new FurnaceRecipe(RecipeKeyList.ironBloom, item, RecipeChoice.exactChoice(ItemManager.createIronBurden()), 1.0f, 800);
     }
 
     BlastingRecipe castIronBlast() {
         var item = ItemManager.createCastIron();
 
-        return new BlastingRecipe(RecipeKeyList.castIronBlast, item, new RecipeChoice.ExactChoice(ItemManager.createDenseIronOre()), 0.75f, 200);
+        return new BlastingRecipe(RecipeKeyList.castIronBlast, item, RecipeChoice.exactChoice(ItemManager.createDenseIronOre()), 0.75f, 200);
     }
 
     BlastingRecipe ironBloomBlast() {
         var item = ItemManager.createIronBloom();
 
-        return new BlastingRecipe(RecipeKeyList.ironBloomBlast, item, new RecipeChoice.ExactChoice(ItemManager.createIronBurden()), 1.0f, 400);
+        return new BlastingRecipe(RecipeKeyList.ironBloomBlast, item, RecipeChoice.exactChoice(ItemManager.createIronBurden()), 1.0f, 400);
     }
 
     ShapedRecipe furnaceIron() {
@@ -364,8 +480,8 @@ public class RecipeAdder {
 
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.furnaceIron, item);
         recipe.shape("CCC", "CFC", "CCC");
-        recipe.setIngredient('C', new RecipeChoice.ExactChoice(ItemManager.createWroughtIron()));
-        recipe.setIngredient('F', new RecipeChoice.ExactChoice(ItemManager.createFurnaceCore()));
+        recipe.setIngredient('C', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
+        recipe.setIngredient('F', RecipeChoice.exactChoice(ItemManager.createFurnaceCore()));
 
         return recipe;
     }
@@ -373,13 +489,13 @@ public class RecipeAdder {
     BlastingRecipe coalCoke() {
         var item = ItemManager.createCoalCoke();
 
-        return new BlastingRecipe(RecipeKeyList.coalCoke, item, new RecipeChoice.ExactChoice(ItemStack.of(Material.COAL)), 0.2f, 800);
+        return new BlastingRecipe(RecipeKeyList.coalCoke, item, RecipeChoice.exactChoice(ItemStack.of(Material.COAL)), 0.2f, 800);
     }
 
     BlastingRecipe charcoalCoke() {
         var item = ItemManager.createCoalCoke();
 
-        return new BlastingRecipe(RecipeKeyList.charcoalCoke, item, new RecipeChoice.ExactChoice(ItemStack.of(Material.CHARCOAL)), 0.2f, 1000);
+        return new BlastingRecipe(RecipeKeyList.charcoalCoke, item, RecipeChoice.exactChoice(ItemStack.of(Material.CHARCOAL)), 0.2f, 1000);
     }
 
     ShapedRecipe heavyBurden() {
@@ -387,7 +503,7 @@ public class RecipeAdder {
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.heavyBurden, item);
         recipe.shape("CIC", "ICI", "CIC");
         recipe.setIngredient('I', Material.RAW_IRON_BLOCK);
-        recipe.setIngredient('C', new RecipeChoice.ExactChoice(ItemManager.createCoalCoke()));
+        recipe.setIngredient('C', RecipeChoice.exactChoice(ItemManager.createCoalCoke()));
 
         return recipe;
     }
@@ -395,14 +511,14 @@ public class RecipeAdder {
     BlastingRecipe richBloom() {
         var item = ItemManager.createRichBloom();
 
-        return new BlastingRecipe(RecipeKeyList.richBloom, item, new RecipeChoice.ExactChoice(ItemManager.createHeavyBurden()), 2.0f, 800);
+        return new BlastingRecipe(RecipeKeyList.richBloom, item, RecipeChoice.exactChoice(ItemManager.createHeavyBurden()), 2.0f, 800);
     }
 
     ShapedRecipe ovenPadding() {
         var item = ItemManager.createPadding();
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.ovenPadding, item);
         recipe.shape("CIC", "ICI", "CIC");
-        recipe.setIngredient('I', new RecipeChoice.ExactChoice(ItemManager.createWroughtIron()));
+        recipe.setIngredient('I', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
         recipe.setIngredient('C', Material.NETHER_BRICKS);
 
         return recipe;
@@ -413,8 +529,8 @@ public class RecipeAdder {
 
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.furnaceNether, item);
         recipe.shape("PPP", "PFP", "PPP");
-        recipe.setIngredient('P', new RecipeChoice.ExactChoice(ItemManager.createPadding()));
-        recipe.setIngredient('F', new RecipeChoice.ExactChoice(ItemManager.createFurnaceCore()));
+        recipe.setIngredient('P', RecipeChoice.exactChoice(ItemManager.createPadding()));
+        recipe.setIngredient('F', RecipeChoice.exactChoice(ItemManager.createFurnaceCore()));
 
         return recipe;
     }
@@ -424,8 +540,8 @@ public class RecipeAdder {
 
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.furnaceCopperUpgrade, item);
         recipe.shape(" P ", "PFP", " P ");
-        recipe.setIngredient('P', new RecipeChoice.ExactChoice(ItemManager.createPadding()));
-        recipe.setIngredient('F', new RecipeChoice.ExactChoice(ItemManager.createFurnaceCopper()));
+        recipe.setIngredient('P', RecipeChoice.exactChoice(ItemManager.createPadding()));
+        recipe.setIngredient('F', RecipeChoice.exactChoice(ItemManager.createFurnaceCopper()));
 
         return recipe;
     }
@@ -434,7 +550,7 @@ public class RecipeAdder {
         var item = ItemManager.createSteelCharge();
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.steelCharge, item);
         recipe.shape(" C ", "CIC", " C ");
-        recipe.setIngredient('I', new RecipeChoice.ExactChoice(ItemManager.createWroughtIron()));
+        recipe.setIngredient('I', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
         recipe.setIngredient('C', Material.COAL);
 
         return recipe;
@@ -443,14 +559,14 @@ public class RecipeAdder {
     BlastingRecipe steelBillet() {
         var item = ItemManager.createSteelBillet();
 
-        return new BlastingRecipe(RecipeKeyList.steelBillet, item, new RecipeChoice.ExactChoice(ItemManager.createSteelCharge()), 3.0f, 1600);
+        return new BlastingRecipe(RecipeKeyList.steelBillet, item, RecipeChoice.exactChoice(ItemManager.createSteelCharge()), 3.0f, 1600);
     }
 
     ShapedRecipe highCarbonBurden() {
         var item = ItemManager.createHighCarbonBurden();
         ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.highCarbonBurden, item);
         recipe.shape("CCC", "CBC", "CCC");
-        recipe.setIngredient('B', new RecipeChoice.ExactChoice(ItemManager.createIronBurden()));
+        recipe.setIngredient('B', RecipeChoice.exactChoice(ItemManager.createIronBurden()));
         recipe.setIngredient('C', Material.COAL);
 
         return recipe;
@@ -459,13 +575,106 @@ public class RecipeAdder {
     BlastingRecipe pigIronMass() {
         var item = ItemManager.createPigIronMass();
 
-        return new BlastingRecipe(RecipeKeyList.pigIronMass, item, new RecipeChoice.ExactChoice(ItemManager.createHighCarbonBurden()), 1.0f, 800);
+        return new BlastingRecipe(RecipeKeyList.pigIronMass, item, RecipeChoice.exactChoice(ItemManager.createHighCarbonBurden()), 1.0f, 800);
     }
 
     BlastingRecipe steelBilletFromPigIron() {
         var item = ItemManager.createSteelBillet();
 
-        return new BlastingRecipe(RecipeKeyList.steelBilletFromPigIron, item, new RecipeChoice.ExactChoice(ItemManager.createPigIronMass()), 3.0f, 2000);
+        return new BlastingRecipe(RecipeKeyList.steelBilletFromPigIron, item, RecipeChoice.exactChoice(ItemManager.createPigIronMass()), 3.0f, 2000);
+    }
+
+    ShapedRecipe quernStone() {
+        var item = ItemManager.createQuernStone();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.quernStone, item);
+        recipe.shape("W  ", "SSS");
+        recipe.setIngredient('W', Material.STICK);
+        recipe.setIngredient('S', Material.STONE);
+
+        return recipe;
+    }
+
+    // the water is used up, CraftManager returns the bottle
+    ShapelessRecipe dough() {
+        var recipe = new ShapelessRecipe(RecipeKeyList.dough, ItemManager.createDough());
+        recipe.addIngredient(RecipeChoice.exactChoice(ItemManager.createFlour()));
+        recipe.addIngredient(RecipeChoice.exactChoice(ItemManager.createFlour()));
+        recipe.addIngredient(RecipeChoice.exactChoice(waterBottle(), ItemStack.of(Material.WATER_BUCKET)));
+        recipe.setGroup("dough");
+        return recipe;
+    }
+
+    // bucket: up to 4, 2 flour each
+    ShapelessRecipe doughBatch(NamespacedKey key, int amount) {
+        var recipe = new ShapelessRecipe(key, ItemManager.createDough().asQuantity(amount));
+        for (int i = 0; i < amount * 2; i++) {
+            recipe.addIngredient(RecipeChoice.exactChoice(ItemManager.createFlour()));
+        }
+        recipe.addIngredient(RecipeChoice.exactChoice(ItemStack.of(Material.WATER_BUCKET)));
+        recipe.setGroup("dough");
+        return recipe;
+    }
+
+    FurnaceRecipe bread() {
+        return new FurnaceRecipe(RecipeKeyList.bread, ItemStack.of(Material.BREAD),
+                RecipeChoice.exactChoice(ItemManager.createDough()), 0.35f, 200);
+    }
+
+    CampfireRecipe breadCampfire() {
+        return new CampfireRecipe(RecipeKeyList.breadCampfire, ItemStack.of(Material.BREAD),
+                RecipeChoice.exactChoice(ItemManager.createDough()), 0.35f, 300);
+    }
+
+    private static ItemStack waterBottle() {
+        var bottle = ItemStack.of(Material.POTION);
+        bottle.setData(DataComponentTypes.POTION_CONTENTS, PotionContents.potionContents().potion(PotionType.WATER).build());
+        return bottle;
+    }
+
+    ShapedRecipe helve() {
+        var item = ItemManager.createHelve();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.helve, item);
+        recipe.shape("  W", "SPW", "W W");
+        recipe.setIngredient('W', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
+        recipe.setIngredient('S', Material.STONE);
+        recipe.setIngredient('P', itemTag(Tag.PLANKS));
+        return recipe;
+    }
+
+    ShapedRecipe wroughtIronTup() {
+        var item = ItemManager.createWroughtIronTup();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.wroughtIronTup, item);
+        recipe.shape("WWW");
+        recipe.setIngredient('W', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
+        return recipe;
+    }
+
+    ShapedRecipe steelTup() {
+        var item = ItemManager.createSteelTup();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.steelTup, item);
+        recipe.shape("SSS");
+        recipe.setIngredient('S', RecipeChoice.exactChoice(ItemManager.createSteel()));
+        return recipe;
+    }
+
+    ShapedRecipe ironQuern() {
+        var item = ItemManager.createIronQuern();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.ironQuern, item);
+        recipe.shape(" I ", "IQI", " I ");
+        recipe.setIngredient('Q', RecipeChoice.exactChoice(ItemManager.createQuern()));
+        recipe.setIngredient('I', RecipeChoice.exactChoice(ItemManager.createWroughtIron()));
+
+        return recipe;
+    }
+
+    ShapedRecipe quern() {
+        var item = ItemManager.createQuern();
+        ShapedRecipe recipe = new ShapedRecipe(RecipeKeyList.quern, item);
+        recipe.shape(" Q ", "SSS", "SSS");
+        recipe.setIngredient('Q', RecipeChoice.exactChoice(ItemManager.createQuernStone()));
+        recipe.setIngredient('S', Material.STONE);
+
+        return recipe;
     }
 
     List<ShapelessRecipe> planksSplitting() {
@@ -508,15 +717,20 @@ public class RecipeAdder {
             ShapelessRecipe recipeL = new ShapelessRecipe(keyL, result.add());
             recipeL.addIngredient(log);
 
-            recipe.setGroup("planks");
-            recipeL.setGroup("planks");
-
             planks.add(recipe);
             planks.add(recipeL);
         }
 
         RecipeKeyList.planks = keys.toArray(new NamespacedKey[0]);
         return planks;
+    }
+
+    private static RecipeChoice twineOrString() {
+        return RecipeChoice.exactChoice(ItemManager.createTwine(), ItemStack.of(Material.STRING));
+    }
+
+    private static RecipeChoice itemTag(Tag<Material> tag) {
+        return RecipeChoice.itemType(Registry.ITEM.getTag(TagKey.create(RegistryKey.ITEM, tag.key())));
     }
 
     List<StonecuttingRecipe> planksCutting() {
@@ -557,9 +771,6 @@ public class RecipeAdder {
 
             StonecuttingRecipe recipeL = new StonecuttingRecipe(keyL, result.add(2), log);
 
-            recipe.setGroup("planks");
-            recipeL.setGroup("planks");
-
             planks.add(recipe);
             planks.add(recipeL);
         }
@@ -593,7 +804,6 @@ public class RecipeAdder {
             keys.add(key);
 
             StonecuttingRecipe recipe = new StonecuttingRecipe(key, result, plank);
-            recipe.setGroup("sticks");
 
             stickArray.add(recipe);
         }

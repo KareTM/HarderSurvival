@@ -1,12 +1,16 @@
 package kare.kareHardSurvival.Items;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import kare.kareHardSurvival.Helpers.FlagHelper;
+import kare.kareHardSurvival.Helpers.Forge.EconomicEnchantment;
+import kare.kareHardSurvival.Helpers.Forge.HammerEnchanting;
 import kare.kareHardSurvival.Helpers.InventoryHelpers;
+import kare.kareHardSurvival.Helpers.Prospecting.ProspectEnchantments;
 import org.bukkit.Material;
 import org.bukkit.entity.Villager;
 import org.bukkit.inventory.ItemStack;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.Random;
 
 import static org.bukkit.entity.Villager.Profession.TOOLSMITH;
@@ -25,7 +29,9 @@ public class ItemRemapper {
 
         Material type = original.getType();
 
-        // Exclude hoes entirely
+        // leave our own copper tools alone
+        if (FlagHelper.getItemId(original) != null) return null;
+
         if (type.name().endsWith("_HOE")) return null;
 
         ItemStack replacement = null;
@@ -36,7 +42,30 @@ public class ItemRemapper {
 
         switch (type) {
 
-            // ---- STONE → FLINT ----
+            // wood to flint, untwined (half durability) where there is one
+            case WOODEN_AXE -> replacement = resolveAxe(
+                    ItemManager.createFlintAxe(false),
+                    null,
+                    profession,
+                    source
+            );
+            case WOODEN_PICKAXE -> replacement = ItemManager.createFlintPick();
+            case WOODEN_SHOVEL -> replacement = ItemManager.createFlintShovel();
+            case WOODEN_SWORD -> replacement = ItemManager.createFlintKnife(false);
+
+            // vanilla copper to crafted copper
+            case COPPER_PICKAXE -> replacement = ItemManager.createCopperPick();
+            case COPPER_SHOVEL -> replacement = ItemManager.createCopperShovel();
+            case COPPER_SWORD -> replacement = ItemManager.createCopperSword();
+
+            case COPPER_AXE -> replacement = resolveAxe(
+                    ItemManager.createCopperAxe(),
+                    ItemManager.createCopperHammer(),
+                    profession,
+                    source
+            );
+
+            // stone to flint
             case STONE_AXE -> replacement = resolveAxe(
                     ItemManager.createFlintAxe(true),
                     null,
@@ -47,7 +76,7 @@ public class ItemRemapper {
             case STONE_SHOVEL -> replacement = ItemManager.createFlintShovel();
             case STONE_SWORD -> replacement = ItemManager.createFlintKnife(true);
 
-            // ---- IRON → CRAFTED COPPER ----
+            // iron to crafted copper
             case IRON_PICKAXE -> replacement = ItemManager.createCopperPick();
             case IRON_SHOVEL -> replacement = ItemManager.createCopperShovel();
             case IRON_SWORD -> replacement = ItemManager.createCopperSword();
@@ -59,7 +88,7 @@ public class ItemRemapper {
                     source
             );
 
-            // ---- DIAMOND → FORGED COPPER ----
+            // diamond to forged copper
             case DIAMOND_PICKAXE -> replacement = ItemManager.createForgedCopperPick();
             case DIAMOND_SHOVEL -> replacement = ItemManager.createForgedCopperShovel();
             case DIAMOND_SWORD -> replacement = ItemManager.createForgedCopperSword();
@@ -79,13 +108,13 @@ public class ItemRemapper {
         if (replacement == null) {
             replacement = switch (type) {
 
-                // IRON → COPPER
+                // iron to copper
                 case IRON_HELMET -> new ItemStack(Material.COPPER_HELMET);
                 case IRON_CHESTPLATE -> new ItemStack(Material.COPPER_CHESTPLATE);
                 case IRON_LEGGINGS -> new ItemStack(Material.COPPER_LEGGINGS);
                 case IRON_BOOTS -> new ItemStack(Material.COPPER_BOOTS);
 
-                // DIAMOND → IRON
+                // diamond to iron
                 case DIAMOND_HELMET -> new ItemStack(Material.IRON_HELMET);
                 case DIAMOND_CHESTPLATE -> new ItemStack(Material.IRON_CHESTPLATE);
                 case DIAMOND_LEGGINGS -> new ItemStack(Material.IRON_LEGGINGS);
@@ -98,6 +127,9 @@ public class ItemRemapper {
         if (replacement == null) return null;
 
         InventoryHelpers.copyEnchantments(original, replacement);
+        EconomicEnchantment.removeUnlessHammer(replacement);
+        HammerEnchanting.restrictIfHammer(replacement);
+        ProspectEnchantments.removeUnlessProspector(replacement);
         handleDamage(original, replacement);
         return replacement;
     }
@@ -112,7 +144,7 @@ public class ItemRemapper {
             @Nullable Villager.Profession profession,
             ItemSource source
     ) {
-        // Villagers: deterministic per profession
+        // villagers: same result per profession
         if (source == ItemSource.VILLAGER && profession != null) {
             if (profession == TOOLSMITH)
                 return axe;
@@ -120,7 +152,7 @@ public class ItemRemapper {
                 return hammer != null ? hammer : axe;
         }
 
-        // Loot: 50/50
+        // loot: 50/50
         if (hammer == null) return axe;
         return random.nextBoolean() ? axe : hammer;
     }
