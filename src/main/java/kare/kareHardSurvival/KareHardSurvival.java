@@ -2,35 +2,57 @@ package kare.kareHardSurvival;
 
 import com.fren_gor.ultimateAdvancementAPI.AdvancementMain;
 import com.fren_gor.ultimateAdvancementAPI.database.impl.SQLite;
-import kare.kareHardSurvival.Advancements.AdvancementManager;
-import kare.kareHardSurvival.Helpers.Commands.CommandManager;
-import kare.kareHardSurvival.Helpers.Forge.EconomicEnchantment;
-import kare.kareHardSurvival.Helpers.Forge.HammerEnchanting;
-import kare.kareHardSurvival.Helpers.Prospecting.ProspectEnchantments;
-import kare.kareHardSurvival.Helpers.Datapack.DatapackManager;
-import kare.kareHardSurvival.Helpers.PackConfig;
-import kare.kareHardSurvival.Helpers.Prospecting.ProspectPreview;
-import kare.kareHardSurvival.Items.ItemManager;
-import kare.kareHardSurvival.Items.ItemRegistry;
-import kare.kareHardSurvival.Listeners.*;
-import kare.kareHardSurvival.Recipes.RecipeAdder;
-import kare.kareHardSurvival.Recipes.RecipeDisabler;
+import kare.kareHardSurvival.advancement.AdvancementManager;
+import kare.kareHardSurvival.advancement.EnchantAdvancementManager;
+import kare.kareHardSurvival.advancement.ItemPickupManager;
+import kare.kareHardSurvival.advancement.PlayerManager;
+import kare.kareHardSurvival.block.BlockInteractManager;
+import kare.kareHardSurvival.block.ExplosionManager;
+import kare.kareHardSurvival.command.CommandManager;
+import kare.kareHardSurvival.forge.EconomicEnchantment;
+import kare.kareHardSurvival.forge.HammerEnchanting;
+import kare.kareHardSurvival.furnace.FurnaceManager;
+import kare.kareHardSurvival.furnace.FurnaceModelManager;
+import kare.kareHardSurvival.helve.HelveManager;
+import kare.kareHardSurvival.item.ItemRegistry;
+import kare.kareHardSurvival.mining.BlockBreakManager;
+import kare.kareHardSurvival.pack.PackConfig;
+import kare.kareHardSurvival.pile.LogPileManager;
+import kare.kareHardSurvival.pouch.Pickpocket;
+import kare.kareHardSurvival.pouch.PouchManager;
+import kare.kareHardSurvival.prospecting.ProspectEnchantments;
+import kare.kareHardSurvival.prospecting.ProspectLore;
+import kare.kareHardSurvival.prospecting.ProspectPreview;
+import kare.kareHardSurvival.quern.QuernModelManager;
+import kare.kareHardSurvival.recipe.BrewingManager;
+import kare.kareHardSurvival.recipe.CraftManager;
+import kare.kareHardSurvival.recipe.RecipeAdder;
+import kare.kareHardSurvival.recipe.RecipeDisabler;
+import kare.kareHardSurvival.ui.GuiItemRepair;
+import kare.kareHardSurvival.world.DatapackManager;
+import kare.kareHardSurvival.world.HealthManager;
+import kare.kareHardSurvival.world.LootManager;
+import kare.kareHardSurvival.world.VillagerManager;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
 
-public final class KareHardSurvival extends JavaPlugin implements Listener {
-    AdvancementMain AdvancementLib;
+public final class KareHardSurvival extends JavaPlugin {
+    private AdvancementMain advancementLib;
+
+    public static KareHardSurvival get() {
+        return getPlugin(KareHardSurvival.class);
+    }
 
     @Override
     public void onLoad() {
         PackConfig.writeMissingKeys();
         getLogger().info("Resource pack content: " + (PackConfig.enabled() ? "enabled" : "disabled"));
 
-        AdvancementLib = new AdvancementMain(this);
-        AdvancementLib.load();
+        advancementLib = new AdvancementMain(this);
+        advancementLib.load();
 
         try {
             DatapackManager.install(this);
@@ -51,76 +73,48 @@ public final class KareHardSurvival extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        AdvancementLib.enable(() -> new SQLite(AdvancementLib, new File(getDataFolder(), "database.db")));
+        advancementLib.enable(() -> new SQLite(advancementLib, new File(getDataFolder(), "database.db")));
 
-        ItemManager.setPlugin(this);
-        RecipeDisabler rd = new RecipeDisabler(getServer());
-        rd.disableRecipes();
+        new RecipeDisabler(getServer()).disableRecipes();
+        new RecipeAdder(getServer()).addAllRecipes();
+        new AdvancementManager(this).registerAll();
 
-        RecipeAdder ra = new RecipeAdder(getServer(), this);
-        ra.addAllRecipes();
-
-        AdvancementManager adm = new AdvancementManager(this);
-        adm.Advancement();
-
-        HealthManager hm = new HealthManager();
-        getServer().getPluginManager().registerEvents(hm, this);
-
-        BlockBreakManager bbm = new BlockBreakManager(this);
-        getServer().getPluginManager().registerEvents(bbm, this);
-
-        BlockInteractManager bim = new BlockInteractManager(this);
-        getServer().getPluginManager().registerEvents(bim, this);
-
-        CraftManager cm = new CraftManager(this);
-        getServer().getPluginManager().registerEvents(cm, this);
-
-        PlayerManager pm = new PlayerManager();
-        getServer().getPluginManager().registerEvents(pm, this);
-
-        ItemPickupManager ipm = new ItemPickupManager(this);
-        getServer().getPluginManager().registerEvents(ipm, this);
-
-        VillagerManager vm = new VillagerManager(this);
-        getServer().getPluginManager().registerEvents(vm, this);
-
-        FurnaceManager fm = new FurnaceManager(this);
-        getServer().getPluginManager().registerEvents(fm, this);
-
-        FurnaceModelManager fmm = new FurnaceModelManager(this);
-        getServer().getPluginManager().registerEvents(fmm, this);
-
-        QuernModelManager qmm = new QuernModelManager(this);
-        getServer().getPluginManager().registerEvents(qmm, this);
-
-        HelveManager hvm = new HelveManager(this);
-        getServer().getPluginManager().registerEvents(hvm, this);
-
-        getServer().getPluginManager().registerEvents(new EconomicEnchantment(), this);
-        getServer().getPluginManager().registerEvents(new HammerEnchanting(), this);
-        getServer().getPluginManager().registerEvents(new ProspectEnchantments(), this);
-        getServer().getPluginManager().registerEvents(new kare.kareHardSurvival.Helpers.Prospecting.ProspectLore(this), this);
-        getServer().getPluginManager().registerEvents(new EnchantAdvancementManager(this), this);
-
-        ExplosionManager em = new ExplosionManager(this);
-        getServer().getPluginManager().registerEvents(em, this);
-
-        GuiItemRepair gir = new GuiItemRepair();
-        getServer().getPluginManager().registerEvents(gir, this);
-
-        LootManager lm = new LootManager(this);
-        getServer().getPluginManager().registerEvents(lm, this);
-
-        BrewingManager brewm = new BrewingManager(this);
-        getServer().getPluginManager().registerEvents(brewm, this);
+        // the order matters: listeners of the same priority run in the order they were registered
+        listen(new HealthManager());
+        listen(new BlockBreakManager());
+        listen(new BlockInteractManager());
+        listen(new CraftManager());
+        listen(new PlayerManager());
+        listen(new ItemPickupManager());
+        listen(new VillagerManager());
+        listen(new FurnaceManager());
+        listen(new FurnaceModelManager());
+        listen(new QuernModelManager());
+        listen(new HelveManager());
+        listen(new EconomicEnchantment());
+        listen(new HammerEnchanting());
+        listen(new ProspectEnchantments());
+        listen(new ProspectLore());
+        listen(new EnchantAdvancementManager());
+        listen(new ExplosionManager());
+        listen(new GuiItemRepair());
+        listen(new LootManager());
+        listen(new BrewingManager());
+        listen(new PouchManager());
+        listen(new Pickpocket());
+        listen(new LogPileManager());
 
         ItemRegistry.initialize();
         new CommandManager(this).register();
     }
 
+    private void listen(Listener listener) {
+        getServer().getPluginManager().registerEvents(listener, this);
+    }
+
     @Override
     public void onDisable() {
         ProspectPreview.clearAll();
-        AdvancementLib.disable();
+        advancementLib.disable();
     }
 }
